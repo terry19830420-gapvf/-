@@ -44,12 +44,24 @@ sealed class OfflineModelStatus {
     data class Error(val message: String) : OfflineModelStatus()
 }
 
+sealed class PackStatus {
+    data object Unknown : PackStatus()
+    data object Checking : PackStatus()
+    data object Installed : PackStatus()
+    data class Downloading(val percent: Int? = null) : PackStatus()
+    data object Scheduled : PackStatus()
+    data object NotInstalled : PackStatus()
+    data class Failed(val message: String) : PackStatus()
+    data object Unsupported : PackStatus()
+}
+
 sealed class SpeechState {
     data object Idle : SpeechState()
     data class Listening(
         val language: InterpretLanguage,
         val partialText: String = "",
         val rmsLevel: Float = 0f,
+        val usingOnlineFallback: Boolean = false,
     ) : SpeechState()
     data class Translating(
         val language: InterpretLanguage,
@@ -59,6 +71,7 @@ sealed class SpeechState {
         val message: String,
         val language: InterpretLanguage? = null,
         val canOpenVoiceSettings: Boolean = false,
+        val canDownloadSpeechPack: Boolean = false,
     ) : SpeechState()
 }
 

@@ -110,9 +110,11 @@ fun InterpretScreen(
     onOpenModelDialog: () -> Unit,
     onOpenFaceToFace: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
+    onDownloadSpeechPack: (InterpretLanguage) -> Unit,
     onToggleContinuousMode: () -> Unit,
     onToggleDialect: () -> Unit,
     onNotify: (String) -> Unit,
+    speechPacksMissing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val ext = TaiVietTokens.colors
@@ -154,6 +156,7 @@ fun InterpretScreen(
                 )
                 OfflineModelBadge(
                     status = modelStatus,
+                    speechPacksMissing = speechPacksMissing,
                     onClick = onOpenModelDialog,
                 )
             }
@@ -304,10 +307,17 @@ fun InterpretScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = if (speechState.language == InterpretLanguage.ZH_TW) {
-                                        "正在聆聽台灣國語…"
-                                    } else {
-                                        "Đang nghe tiếng Việt…"
+                                    text = buildString {
+                                        append(
+                                            if (speechState.language == InterpretLanguage.ZH_TW) {
+                                                "正在聆聽台灣國語…"
+                                            } else {
+                                                "Đang nghe tiếng Việt…"
+                                            }
+                                        )
+                                        if (speechState.usingOnlineFallback) {
+                                            append("（連線辨識）")
+                                        }
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = accent,
@@ -394,15 +404,32 @@ fun InterpretScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onErrorContainer,
                                 )
-                                if (speechState.canOpenVoiceSettings) {
-                                    TextButton(
-                                        onClick = {
-                                            onClearError()
-                                            onOpenVoiceSettings()
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    ) {
-                                        Text("開啟語音包設定")
+                                if (speechState.canDownloadSpeechPack && speechState.language != null || speechState.canOpenVoiceSettings) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (speechState.canDownloadSpeechPack && speechState.language != null) {
+                                            TextButton(
+                                                onClick = {
+                                                    val lang = speechState.language
+                                                    onClearError()
+                                                    onDownloadSpeechPack(lang)
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                                modifier = Modifier.testTag("banner_download_speech_pack"),
+                                            ) {
+                                                Text("一鍵安裝離線語音包", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                        if (speechState.canOpenVoiceSettings) {
+                                            TextButton(
+                                                onClick = {
+                                                    onClearError()
+                                                    onOpenVoiceSettings()
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                            ) {
+                                                Text("系統設定")
+                                            }
+                                        }
                                     }
                                 }
                             }

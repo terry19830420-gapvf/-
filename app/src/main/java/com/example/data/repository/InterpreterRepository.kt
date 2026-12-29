@@ -24,6 +24,7 @@ class InterpreterRepository(
     val phrases: Flow<List<PhrasebookEntity>> = phrasebookDao.observeAll()
     val settings: Flow<AppSettings> = settingsDataStore.settingsFlow
     val modelStatus: StateFlow<OfflineModelStatus> = translatorManager.modelStatus
+    val hasShownFirstLaunchSetup: Flow<Boolean> = settingsDataStore.hasShownFirstLaunchSetup
 
     suspend fun ensureSeedPhrases() {
         if (phrasebookDao.count() == 0) {
@@ -113,4 +114,6 @@ class InterpreterRepository(
         settingsDataStore.setVietnameseDialect(dialect)
     suspend fun setPreferredViVoiceName(name: String) =
         settingsDataStore.setPreferredViVoiceName(name)
+    suspend fun markFirstLaunchSetupShown() =
+        settingsDataStore.markFirstLaunchSetupShown()
 }

@@ -56,9 +56,11 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppSettings
 import com.example.data.model.DisplayScale
 import com.example.data.model.OfflineModelStatus
+import com.example.data.model.PackStatus
 import com.example.data.model.VietnameseDialect
 import com.example.data.model.VoiceDiagnostics
 import com.example.data.translator.VietnameseDialectConverter
+import com.example.ui.components.PackStatusRow
 import com.example.ui.theme.TaiVietTokens
 import java.util.Locale
 
@@ -66,12 +68,16 @@ import java.util.Locale
 fun SettingsScreen(
     settings: AppSettings,
     modelStatus: OfflineModelStatus,
+    zhSpeechStatus: PackStatus,
+    viSpeechStatus: PackStatus,
+    isInstallingAll: Boolean,
     diagnostics: VoiceDiagnostics,
     onRefreshStatus: () -> Unit,
     onDownloadModels: () -> Unit,
+    onInstallAllPacks: () -> Unit,
     onDeleteModels: () -> Unit,
     onOpenVoiceSettings: () -> Unit,
-    onOpenTtsSettings: () -> Unit,
+    onOpenTtsInstaller: () -> Unit,
     onSetAutoSpeak: (Boolean) -> Unit,
     onSetContinuousMode: (Boolean) -> Unit,
     onSetUseTaiwanTerms: (Boolean) -> Unit,
@@ -216,15 +222,47 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Device Offline Speech & TTS Packs
+            // 2. Device Offline Speech & TTS Packs + One-Tap Installer
             item {
                 SettingsSectionCard(title = "離線語音辨識與朗讀套件") {
                     Text(
-                        text = "若要在沒有網路（飛航模式）下開口說話與朗讀，請在 Android 系統設定下載「中文（台灣）」與「Tiếng Việt」離線語音包。",
+                        text = "Android 14+ 可由下方一鍵下載「台灣國語」與「越南語」離線辨識包；朗讀（TTS）套件因系統安全限制需開啟一次系統安裝頁。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onInstallAllPacks,
+                        enabled = !isInstallingAll && modelStatus !is OfflineModelStatus.Downloading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_install_all_button"),
+                    ) {
+                        if (isInstallingAll) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("正在啟動離線套件安裝…")
+                        } else {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDownload,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("一鍵安裝全部離線套件（翻譯＋雙語辨識）")
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    PackStatusRow(label = "台灣國語離線辨識（zh-TW）", status = zhSpeechStatus)
+                    PackStatusRow(label = "越南語離線辨識（vi-VN）", status = viSpeechStatus)
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        modifier = Modifier.padding(vertical = 6.dp),
+                    )
                     DiagnosticRow(
                         label = "系統語音辨識服務",
                         ok = diagnostics.speechRecognitionAvailable,
@@ -234,13 +272,13 @@ fun SettingsScreen(
                     DiagnosticRow(
                         label = "台灣國語朗讀（zh-TW）",
                         ok = diagnostics.zhTwTtsAvailable,
-                        okText = if (diagnostics.zhTwTtsInstalledOffline) "已安裝離線" else "可用（建議下載離線）",
+                        okText = if (diagnostics.zhTwTtsInstalledOffline) "已安裝離線" else "可用（建議安裝離線）",
                         missingText = "尚未安裝",
                     )
                     DiagnosticRow(
                         label = "越南語朗讀（vi-VN）",
                         ok = diagnostics.viVnTtsAvailable,
-                        okText = if (diagnostics.viVnTtsInstalledOffline) "已安裝離線" else "可用（建議下載離線）",
+                        okText = if (diagnostics.viVnTtsInstalledOffline) "已安裝離線" else "可用（建議安裝離線）",
                         missingText = "尚未安裝",
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -256,17 +294,17 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.SettingsVoice, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("語音輸入包")
+                            Text("語音輸入設定")
                         }
                         OutlinedButton(
-                            onClick = onOpenTtsSettings,
+                            onClick = onOpenTtsInstaller,
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("open_tts_settings"),
                         ) {
                             Icon(Icons.Rounded.RecordVoiceOver, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("朗讀語音包")
+                            Text("安裝朗讀語音")
                         }
                     }
                 }

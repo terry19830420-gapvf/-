@@ -113,6 +113,9 @@ private fun TaiVietInterpreterApp(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val modelStatus by viewModel.modelStatus.collectAsStateWithLifecycle()
     val speechState by viewModel.speechState.collectAsStateWithLifecycle()
+    val zhSpeechStatus by viewModel.zhSpeechPackStatus.collectAsStateWithLifecycle()
+    val viSpeechStatus by viewModel.viSpeechPackStatus.collectAsStateWithLifecycle()
+    val isInstallingAll by viewModel.isInstallingAll.collectAsStateWithLifecycle()
     val speakingId by viewModel.speakingUtteranceId.collectAsStateWithLifecycle()
     val diagnostics by viewModel.voiceDiagnostics.collectAsStateWithLifecycle()
     val isFaceToFace by viewModel.isFaceToFaceMode.collectAsStateWithLifecycle()
@@ -290,8 +293,12 @@ private fun TaiVietInterpreterApp(
         if (showModelDialog) {
             OfflineModelDialog(
                 status = modelStatus,
+                zhSpeechStatus = zhSpeechStatus,
+                viSpeechStatus = viSpeechStatus,
+                isInstallingAll = isInstallingAll,
                 requireWifi = settings.requireWifiForDownload,
-                onDownload = { viewModel.downloadOfflineModels() },
+                onInstallAll = { viewModel.installAllOfflinePacks() },
+                onOpenTtsInstaller = { viewModel.openTtsInstaller() },
                 onOpenVoiceSettings = { viewModel.openVoiceSettings() },
                 onDismiss = { viewModel.setShowModelDialog(false) },
             )
@@ -313,6 +320,10 @@ private fun AppNavHost(
     viewModel: InterpreterViewModel,
     requestMicAndListen: (InterpretLanguage) -> Unit,
 ) {
+    val zhSpeechStatus by viewModel.zhSpeechPackStatus.collectAsStateWithLifecycle()
+    val viSpeechStatus by viewModel.viSpeechPackStatus.collectAsStateWithLifecycle()
+    val isInstallingAll by viewModel.isInstallingAll.collectAsStateWithLifecycle()
+
     NavHost(
         navController = navController,
         startDestination = AppDestination.INTERPRET.route,
@@ -336,9 +347,12 @@ private fun AppNavHost(
                 onOpenModelDialog = { viewModel.setShowModelDialog(true) },
                 onOpenFaceToFace = { viewModel.setFaceToFaceMode(true) },
                 onOpenVoiceSettings = { viewModel.openVoiceSettings() },
+                onDownloadSpeechPack = { lang -> viewModel.installSpeechPack(lang) },
                 onToggleContinuousMode = { viewModel.setContinuousMode(!settings.continuousMode) },
                 onToggleDialect = { viewModel.setVietnameseDialect(settings.vietnameseDialect.opposite()) },
                 onNotify = { viewModel.notifyMessage(it) },
+                speechPacksMissing = zhSpeechStatus is com.example.data.model.PackStatus.NotInstalled ||
+                    viSpeechStatus is com.example.data.model.PackStatus.NotInstalled,
             )
         }
         composable(AppDestination.PHRASEBOOK.route) {
@@ -359,12 +373,16 @@ private fun AppNavHost(
             SettingsScreen(
                 settings = settings,
                 modelStatus = modelStatus,
+                zhSpeechStatus = zhSpeechStatus,
+                viSpeechStatus = viSpeechStatus,
+                isInstallingAll = isInstallingAll,
                 diagnostics = diagnostics,
                 onRefreshStatus = { viewModel.refreshStatus() },
                 onDownloadModels = { viewModel.downloadOfflineModels() },
+                onInstallAllPacks = { viewModel.installAllOfflinePacks() },
                 onDeleteModels = { viewModel.deleteOfflineModels() },
                 onOpenVoiceSettings = { viewModel.openVoiceSettings() },
-                onOpenTtsSettings = { viewModel.openTtsSettings() },
+                onOpenTtsInstaller = { viewModel.openTtsInstaller() },
                 onSetAutoSpeak = { viewModel.setAutoSpeak(it) },
                 onSetContinuousMode = { viewModel.setContinuousMode(it) },
                 onSetUseTaiwanTerms = { viewModel.setUseTaiwanTerms(it) },

@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppDatabase
@@ -13,6 +14,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.DisplayScale
 import com.example.data.model.InterpretLanguage
 import com.example.data.model.OfflineModelStatus
+import com.example.data.model.PackStatus
 import com.example.data.model.SpeechState
 import com.example.data.model.VietnameseDialect
 import com.example.data.model.VoiceDiagnostics
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -52,6 +55,9 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
     private val speechController = SpeechRecognizerController(
         context = application,
         onFinalResult = { lang, text -> handleRecognizedSpeech(lang, text) },
+        onOnlineFallbackNotice = { lang ->
+            _toastEvent.tryEmit("尚未安裝 ${lang.displayName} 離線語音包，已先自動改用連線辨識")
+        },
     )
 
     val messages: StateFlow<List<ConversationMessageEntity>> = repository.messages
@@ -65,8 +71,13 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
 
     val modelStatus: StateFlow<OfflineModelStatus> = repository.modelStatus
     val speechState: StateFlow<SpeechState> = speechController.speechState
+    val zhSpeechPackStatus: StateFlow<PackStatus> = speechController.zhSpeechPackStatus
+    val viSpeechPackStatus: StateFlow<PackStatus> = speechController.viSpeechPackStatus
     val speakingUtteranceId: StateFlow<String?> = ttsController.speakingUtteranceId
     val voiceDiagnostics: StateFlow<VoiceDiagnostics> = ttsController.diagnostics
+
+    private val _isInstallingAll = MutableStateFlow(false)
+    val isInstallingAll: StateFlow<Boolean> = _isInstallingAll.asStateFlow()
 
     private val _toastEvent = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val toastEvent: SharedFlow<String> = _toastEvent.asSharedFlow()
@@ -89,12 +100,19 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
     init {
         viewModelScope.launch {
             repository.ensureSeedPhrases()
+            val shown = repository.hasShownFirstLaunchSetup.first()
+            if (!shown) {
+                _showModelDialog.value = true
+                repository.markFirstLaunchSetupShown()
+            }
             translatorManager.refreshModelStatus()
+            speechController.checkSpeechPacks()
         }
     }
 
     fun refreshStatus() {
         ttsController.refreshDiagnostics()
+        speechController.checkSpeechPacks()
         viewModelScope.launch {
             translatorManager.refreshModelStatus()
         }
@@ -265,6 +283,77 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
                 _toastEvent.tryEmit("離線翻譯包下載完成，現在可無網路使用！")
             }.onFailure { err ->
                 _toastEvent.tryEmit(err.localizedMessage ?: "下載失敗，請檢查網路")
+            }
+        }
+    }
+
+    fun installSpeechPack(language: InterpretLanguage) {
+        speechController.clearError()
+        viewModelScope.launch {
+            if (!speechController.supportsInAppModelDownload) {
+                _toastEvent.tryEmit("此 Android 版本需從系統設定下載語音包")
+                openVoiceSettings()
+                return@launch
+            }
+            val ok = speechController.downloadSpeechPack(language)
+            if (ok) {
+                val status = if (language == InterpretLanguage.ZH_TW) {
+                    zhSpeechPackStatus.value
+                } else {
+                    viSpeechPackStatus.value
+                }
+                if (status is PackStatus.Scheduled) {
+                    _toastEvent.tryEmit("已送出 ${language.displayName} 離線語音包下載，系統會在背景自動安裝")
+                } else {
+                    _toastEvent.tryEmit("${language.displayName} 離線語音包安裝完成！")
+                }
+            } else {
+                _toastEvent.tryEmit("無法直接觸發 ${language.displayName} 語音包下載，可點擊「語音輸入包」手動安裝")
+            }
+        }
+    }
+
+    fun installAllOfflinePacks() {
+        if (_isInstallingAll.value) return
+        speechController.clearError()
+        viewModelScope.launch {
+            _isInstallingAll.value = true
+            try {
+                // 1. ML Kit translation models (~60 MB)
+                if (modelStatus.value !is OfflineModelStatus.Ready) {
+                    translatorManager.downloadModels(requireWifi = settings.value.requireWifiForDownload)
+                }
+                // 2. Android 13+ in-app speech recognition packs
+                if (speechController.supportsInAppModelDownload) {
+                    if (zhSpeechPackStatus.value !is PackStatus.Installed) {
+                        speechController.downloadSpeechPack(InterpretLanguage.ZH_TW)
+                    }
+                    if (viSpeechPackStatus.value !is PackStatus.Installed) {
+                        speechController.downloadSpeechPack(InterpretLanguage.VI_VN)
+                    }
+                    _toastEvent.tryEmit("離線套件下載已啟動/完成！系統 TTS 朗讀包若有缺漏可再點「安裝朗讀語音」")
+                } else {
+                    _toastEvent.tryEmit("翻譯包已就緒；您的 Android 版本請再手動開啟系統語音包設定")
+                    openVoiceSettings()
+                }
+            } finally {
+                _isInstallingAll.value = false
+            }
+        }
+    }
+
+    fun openTtsInstaller() {
+        val ctx = getApplication<Application>()
+        val candidates = listOf(
+            Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+            Intent("com.android.settings.TTS_SETTINGS"),
+            Intent(Settings.ACTION_SETTINGS),
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (intent.resolveActivity(ctx.packageManager) != null) {
+                runCatching { ctx.startActivity(intent) }
+                return
             }
         }
     }

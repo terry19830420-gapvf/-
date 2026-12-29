@@ -25,6 +25,11 @@ class SettingsDataStore(private val context: Context) {
         val DISPLAY_SCALE = stringPreferencesKey("display_scale")
         val VI_DIALECT = stringPreferencesKey("vietnamese_dialect")
         val PREFERRED_VI_VOICE = stringPreferencesKey("preferred_vi_voice")
+        val FIRST_LAUNCH_SETUP_SHOWN = booleanPreferencesKey("first_launch_setup_shown")
+    }
+
+    val hasShownFirstLaunchSetup: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[Keys.FIRST_LAUNCH_SETUP_SHOWN] ?: false
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -74,5 +79,9 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setPreferredViVoiceName(name: String) {
         context.dataStore.edit { it[Keys.PREFERRED_VI_VOICE] = name }
+    }
+
+    suspend fun markFirstLaunchSetupShown() {
+        context.dataStore.edit { it[Keys.FIRST_LAUNCH_SETUP_SHOWN] = true }
     }
 }
