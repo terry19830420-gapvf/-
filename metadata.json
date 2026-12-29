@@ -1,0 +1,6 @@
+{
+  "name": "台越口譯",
+  "description": "支援離線使用的台灣國語與越南語即時雙向語音口譯 App，內建台灣繁體用語轉換、面對面分屏模式與生活常用語。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
