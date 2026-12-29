@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Star
@@ -88,6 +89,7 @@ import com.example.data.model.AppSettings
 import com.example.data.model.InterpretLanguage
 import com.example.data.model.OfflineModelStatus
 import com.example.data.model.SpeechState
+import com.example.data.model.TranslationSource
 import com.example.ui.components.AnimatedWaveformBar
 import com.example.ui.components.OfflineModelBadge
 import com.example.ui.theme.TaiVietTokens
@@ -114,6 +116,7 @@ fun InterpretScreen(
     onToggleContinuousMode: () -> Unit,
     onToggleDialect: () -> Unit,
     onNotify: (String) -> Unit,
+    isOnline: Boolean = false,
     speechPacksMissing: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -156,6 +159,7 @@ fun InterpretScreen(
                 )
                 OfflineModelBadge(
                     status = modelStatus,
+                    isOnline = isOnline,
                     speechPacksMissing = speechPacksMissing,
                     onClick = onOpenModelDialog,
                 )
@@ -175,16 +179,17 @@ fun InterpretScreen(
             }
         }
 
-        // First-time offline model prompt banner (only when missing or error)
+        // Subtle offline backup prompt only when device is offline AND models aren't ready
+        // (Never asks the user to turn on internet/network.)
         AnimatedVisibility(
-            visible = modelStatus is OfflineModelStatus.NotDownloaded,
+            visible = !isOnline && modelStatus is OfflineModelStatus.NotDownloaded,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut(),
         ) {
             Surface(
                 onClick = onOpenModelDialog,
                 shape = RoundedCornerShape(16.dp),
-                color = ext.warningAmberContainer,
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -197,21 +202,21 @@ fun InterpretScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "尚未下載離線翻譯包",
+                            text = "離線備援模型尚未安裝",
                             style = MaterialTheme.typography.labelLarge,
-                            color = ext.warningAmber,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "點擊下載（約 60 MB），之後無網路也能即時口譯。",
+                            text = "目前仍可使用內建常用語與精準直譯表。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "下載",
+                        text = "管理",
                         style = MaterialTheme.typography.labelLarge,
-                        color = ext.warningAmber,
+                        color = ext.zhAccent,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -371,7 +376,7 @@ fun InterpretScreen(
                             )
                             Column {
                                 Text(
-                                    text = "離線翻譯中…",
+                                    text = "翻譯中…",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -854,12 +859,47 @@ private fun ConversationBubbleCard(
                     color = targetAccent,
                 )
 
+                val txSource = TranslationSource.fromKey(message.translationSource)
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .testTag("translation_source_${message.id}"),
+                    ) {
+                        Icon(
+                            imageVector = if (txSource == TranslationSource.AI) {
+                                Icons.Rounded.AutoAwesome
+                            } else {
+                                Icons.Rounded.OfflinePin
+                            },
+                            contentDescription = null,
+                            tint = if (txSource == TranslationSource.AI) {
+                                ext.zhAccent.copy(alpha = 0.85f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                            },
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = txSource.labelZh,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (txSource == TranslationSource.AI) {
+                                ext.zhAccent.copy(alpha = 0.9f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                            },
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     IconButton(onClick = onReplay) {
                         Icon(
                             imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
@@ -891,6 +931,7 @@ private fun ConversationBubbleCard(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp),
                         )
+                    }
                     }
                 }
             }

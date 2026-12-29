@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.ConversationMessageEntity
 import com.example.data.model.InterpretLanguage
 import com.example.data.model.SpeechState
+import com.example.data.model.TranslationSource
 import com.example.ui.components.AnimatedWaveformBar
 import com.example.ui.theme.TaiVietTokens
 
@@ -66,6 +67,9 @@ fun FaceToFaceScreen(
             language = InterpretLanguage.VI_VN,
             displayedTranslation = lastFromZh?.translatedText.orEmpty(),
             displayedOriginal = lastFromZh?.sourceText.orEmpty(),
+            translationSourceLabel = lastFromZh?.let {
+                TranslationSource.fromKey(it.translationSource).labelZh
+            },
             emptyHint = "Chạm micro để nói tiếng Việt",
             micLabel = "Nói tiếng Việt",
             stopLabel = "Dừng nghe",
@@ -117,6 +121,9 @@ fun FaceToFaceScreen(
             language = InterpretLanguage.ZH_TW,
             displayedTranslation = lastFromVi?.translatedText.orEmpty(),
             displayedOriginal = lastFromVi?.sourceText.orEmpty(),
+            translationSourceLabel = lastFromVi?.let {
+                TranslationSource.fromKey(it.translationSource).labelZh
+            },
             emptyHint = "點擊麥克風說台灣國語",
             micLabel = "說中文",
             stopLabel = "停止聆聽",
@@ -139,6 +146,7 @@ private fun FaceToFaceHalfPane(
     language: InterpretLanguage,
     displayedTranslation: String,
     displayedOriginal: String,
+    translationSourceLabel: String?,
     emptyHint: String,
     micLabel: String,
     stopLabel: String,
@@ -229,6 +237,15 @@ private fun FaceToFaceHalfPane(
                         text = displayedOriginal,
                         style = MaterialTheme.typography.bodyMedium,
                         color = onContainer.copy(alpha = 0.7f),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                if (!translationSourceLabel.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = translationSourceLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = onContainer.copy(alpha = 0.56f),
                         textAlign = TextAlign.Center,
                     )
                 }

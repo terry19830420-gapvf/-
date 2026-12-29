@@ -77,7 +77,7 @@ class OfflineTranslatorManager {
             _modelStatus.value = OfflineModelStatus.Ready
         }.onFailure { err ->
             _modelStatus.value = OfflineModelStatus.Error(
-                err.localizedMessage ?: "下載離線翻譯模型失敗，請確認網路連線後再試"
+                err.localizedMessage ?: "離線翻譯模型暫時無法下載，稍後可再重試"
             )
         }
     }
@@ -109,6 +109,15 @@ class OfflineTranslatorManager {
         if (trimmed.isEmpty()) return Result.success("")
 
         return runCatching {
+            // 1. Check exact culinary / hospitality overrides first (works 100% offline & instantly)
+            val exactOverride = when (sourceLanguage) {
+                InterpretLanguage.ZH_TW -> TaiwanMandarinConverter.lookupZhToViOverride(trimmed, vietnameseDialect)
+                InterpretLanguage.VI_VN -> TaiwanMandarinConverter.lookupViToZhOverride(trimmed)
+            }
+            if (exactOverride != null) {
+                return@runCatching exactOverride
+            }
+
             val translator = when (sourceLanguage) {
                 InterpretLanguage.ZH_TW -> zhToViTranslator
                 InterpretLanguage.VI_VN -> viToZhTranslator
@@ -128,7 +137,10 @@ class OfflineTranslatorManager {
 
             val inputForMlKit = when (sourceLanguage) {
                 InterpretLanguage.ZH_TW -> TaiwanMandarinConverter.toSimplified(trimmed)
-                InterpretLanguage.VI_VN -> VietnameseDialectConverter.toStandardNorthern(trimmed)
+                InterpretLanguage.VI_VN -> {
+                    val normalized = VietnameseDialectConverter.toStandardNorthern(trimmed)
+                    TaiwanMandarinConverter.applyViInputHints(normalized)
+                }
             }
 
             val rawTranslated = translator.translate(inputForMlKit).awaitResult()

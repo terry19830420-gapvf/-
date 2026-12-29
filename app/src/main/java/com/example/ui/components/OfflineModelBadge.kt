@@ -45,14 +45,21 @@ fun OfflineModelBadge(
     status: OfflineModelStatus,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isOnline: Boolean = false,
     speechPacksMissing: Boolean = false,
 ) {
     val ext = TaiVietTokens.colors
     val (bg, fg, label, dotColor) = when {
+        isOnline -> Quad(
+            ext.zhContainer,
+            ext.zhAccent,
+            "AI 自動",
+            ext.zhAccent,
+        )
         status == OfflineModelStatus.Ready && speechPacksMissing -> Quad(
             ext.warningAmberContainer,
             ext.warningAmber,
-            "補裝語音",
+            "離線翻譯",
             ext.warningAmber,
         )
         status == OfflineModelStatus.Ready -> Quad(
@@ -74,15 +81,15 @@ fun OfflineModelBadge(
             MaterialTheme.colorScheme.onSurfaceVariant,
         )
         status is OfflineModelStatus.NotDownloaded -> Quad(
-            ext.warningAmberContainer,
-            ext.warningAmber,
-            "需下載",
-            ext.warningAmber,
+            MaterialTheme.colorScheme.surfaceVariant,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            "離線備援",
+            MaterialTheme.colorScheme.onSurfaceVariant,
         )
         else -> Quad(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.error,
-            "離線異常",
+            "備援異常",
             MaterialTheme.colorScheme.error,
         )
     }
@@ -158,9 +165,9 @@ fun OfflineModelDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = if (requireWifi) {
-                        "點擊下方即可一次安裝中越翻譯模型與雙語離線語音辨識包（目前僅限 Wi-Fi 下載）。"
+                        "有網路時自動使用 AI 翻譯；預先安裝離線套件後，沒網路也會自動無縫切換為離線翻譯與常用語（目前僅限 Wi-Fi 下載）。"
                     } else {
-                        "點擊下方即可一次觸發安裝中越翻譯模型與雙語離線語音辨識包；朗讀（TTS）套件因系統安全限制需開一次系統安裝頁。"
+                        "有網路時自動使用 AI 翻譯；點擊下方可一次安裝離線備援翻譯模型與雙語辨識包，沒網路也能順暢使用。朗讀（TTS）套件因系統限制需開一次系統安裝頁。"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -132,9 +132,9 @@ fun SettingsScreen(
                 .widthIn(max = 720.dp)
                 .align(Alignment.CenterHorizontally),
         ) {
-            // 1. Offline Translation Model Card
+            // 1. Offline Translation Backup Model Card
             item {
-                SettingsSectionCard(title = "離線翻譯引擎（ML Kit）") {
+                SettingsSectionCard(title = "智慧雙引擎（AI 優先＋離線備援）") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -168,7 +168,7 @@ fun SettingsScreen(
                             Text(
                                 text = when (modelStatus) {
                                     is OfflineModelStatus.Error -> modelStatus.message
-                                    else -> "中文 + 越南語模型共約 60 MB，下載後無需網路。"
+                                    else -> "有網路時自動使用 Firebase AI（Gemini）翻譯；無網路時自動改用 ML Kit（約 60 MB）與常用語備援。"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -578,7 +578,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "台灣國語與越南語即時離線雙向口譯（預設南越用語）",
+                        text = "台灣國語與越南語雙向口譯・AI 優先＋離線備援（預設南越用語）",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

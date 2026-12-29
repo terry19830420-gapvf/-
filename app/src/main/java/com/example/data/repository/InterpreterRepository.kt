@@ -36,12 +36,14 @@ class InterpreterRepository(
         sourceLanguage: InterpretLanguage,
         sourceText: String,
         translatedText: String,
+        translationSource: com.example.data.model.TranslationSource = com.example.data.model.TranslationSource.OFFLINE,
     ): Long {
         val entity = ConversationMessageEntity(
             sourceLangCode = sourceLanguage.code,
             targetLangCode = sourceLanguage.opposite().code,
             sourceText = sourceText,
             translatedText = translatedText,
+            translationSource = translationSource.key,
         )
         return conversationDao.insert(entity)
     }

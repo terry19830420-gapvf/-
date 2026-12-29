@@ -369,7 +369,7 @@ class SpeechRecognizerController(
                         Triple("請先授予麥克風權限。", false, false)
                     SpeechRecognizer.ERROR_NETWORK,
                     SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        Triple("目前無法連線且尚未下載 ${language.displayName} 離線語音包。", true, true)
+                        Triple("尚未安裝 ${language.displayName} 離線語音包，可點下方下載或改用打字輸入。", true, true)
                     SpeechRecognizer.ERROR_NO_MATCH ->
                         Triple(
                             if (language == InterpretLanguage.ZH_TW) "沒有聽清楚，請再說一次。" else "Chưa nghe rõ, vui lòng nói lại.",

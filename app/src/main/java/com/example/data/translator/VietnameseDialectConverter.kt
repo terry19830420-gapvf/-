@@ -160,7 +160,18 @@ object VietnameseDialectConverter {
         "chế ơi" to "chị ơi",
         "trời ơi đất hỡi" to "trời ơi",
         "dzô" to "vào",
-        "vô" to "vào",
+        "vô trong" to "vào trong",
+        "đi vô" to "đi vào",
+        "bước vô" to "bước vào",
+        "mời vô" to "mời vào",
+        "vô nhà" to "vào nhà",
+        "vô đây" to "vào đây",
+        "vô quán" to "vào quán",
+        "cho vô" to "cho vào",
+        "để vô" to "để vào",
+        "bỏ vô" to "bỏ vào",
+        "chạy vô" to "chạy vào",
+        "ngồi vô" to "ngồi vào",
         "quẹo" to "rẽ",
         "hẻm" to "ngõ",
         "xe hơi" to "ô tô",
@@ -207,8 +218,10 @@ object VietnameseDialectConverter {
         "một xíu" to "một chút",
         "chút xíu" to "một chút",
         "ổng" to "ông ấy",
+        "bả vai" to "bả vai",
         "bả" to "bà ấy",
         "cám ơn" to "cảm ơn",
+        "bao nhiêu tiền" to "bao nhiêu tiền",
         "nhiêu tiền" to "bao nhiêu tiền",
         "giùm" to "giúp",
         "bữa nay" to "hôm nay",
@@ -219,44 +232,67 @@ object VietnameseDialectConverter {
         "mắc cỡ" to "xấu hổ",
     )
 
-    private val compiledNorthToSouth: List<Pair<Regex, String>> by lazy {
-        northToSouthPairs
-            .distinctBy { it.first.lowercase(Locale.ROOT) }
-            .sortedByDescending { it.first.length }
-            .map { (src, dst) -> wordRegex(src) to dst }
-    }
+    private val viLocale = Locale.forLanguageTag("vi-VN")
 
-    private val compiledSouthToNorth: List<Pair<Regex, String>> by lazy {
-        val merged = buildMap<String, String> {
-            northToSouthPairs.forEach { (north, south) ->
-                if (!containsKey(south.lowercase(Locale.ROOT)) && south != north) {
-                    put(south, north)
+    private class SinglePassReplacer(pairs: List<Pair<String, String>>) {
+        private val lookup: Map<String, String>
+        private val regex: Regex
+
+        init {
+            val normalized = LinkedHashMap<String, Pair<String, String>>()
+            for ((src, dst) in pairs) {
+                val key = src.lowercase(viLocale)
+                if (!normalized.containsKey(key)) {
+                    normalized[key] = src to dst
                 }
             }
-            extraSouthToNorthInput.forEach { (south, north) ->
-                put(south, north)
+            lookup = normalized.mapValues { it.value.second }
+            val alternation = normalized.values
+                .sortedByDescending { it.first.length }
+                .joinToString("|") { Regex.escape(it.first) }
+            regex = Regex(
+                "(?<![\\p{L}\\p{M}])(?:$alternation)(?![\\p{L}\\p{M}])",
+                RegexOption.IGNORE_CASE,
+            )
+        }
+
+        fun replaceAll(input: String): String {
+            return regex.replace(input) { match ->
+                val replacement = lookup[match.value.lowercase(viLocale)] ?: match.value
+                if (replacement.equals(match.value, ignoreCase = true)) {
+                    match.value
+                } else {
+                    preserveCase(match.value, replacement)
+                }
             }
         }
-        merged.entries
-            .sortedByDescending { it.key.length }
-            .map { (south, north) -> wordRegex(south) to north }
     }
 
-    private fun wordRegex(phrase: String): Regex {
-        return Regex(
-            "(?<![\\p{L}\\p{M}])" + Regex.escape(phrase) + "(?![\\p{L}\\p{M}])",
-            RegexOption.IGNORE_CASE,
-        )
+    private val northToSouthReplacer: SinglePassReplacer by lazy {
+        SinglePassReplacer(northToSouthPairs)
+    }
+
+    private val southToNorthReplacer: SinglePassReplacer by lazy {
+        val merged = buildList {
+            // Prefer extraSouthToNorthInput entries first for exact identity guards & priority overrides
+            addAll(extraSouthToNorthInput)
+            northToSouthPairs.forEach { (north, south) ->
+                if (south != north) {
+                    add(south to north)
+                }
+            }
+        }
+        SinglePassReplacer(merged)
     }
 
     private fun preserveCase(matched: String, replacement: String): String {
         if (matched.isEmpty() || replacement.isEmpty()) return replacement
         return when {
-            matched == matched.uppercase(Locale.forLanguageTag("vi-VN")) && matched.length > 1 -> {
-                replacement.uppercase(Locale.forLanguageTag("vi-VN"))
+            matched == matched.uppercase(viLocale) && matched.length > 1 -> {
+                replacement.uppercase(viLocale)
             }
             matched.first().isUpperCase() -> {
-                replacement.replaceFirstChar { it.titlecase(Locale.forLanguageTag("vi-VN")) }
+                replacement.replaceFirstChar { it.titlecase(viLocale) }
             }
             else -> replacement
         }
@@ -270,17 +306,7 @@ object VietnameseDialectConverter {
         if (input.isBlank()) return input
         return when (targetDialect) {
             VietnameseDialect.NORTHERN -> input
-            VietnameseDialect.SOUTHERN -> {
-                var result = input
-                for ((regex, replacement) in compiledNorthToSouth) {
-                    if (regex.containsMatchIn(result)) {
-                        result = regex.replace(result) { match ->
-                            preserveCase(match.value, replacement)
-                        }
-                    }
-                }
-                result
-            }
+            VietnameseDialect.SOUTHERN -> northToSouthReplacer.replaceAll(input)
         }
     }
 
@@ -290,14 +316,6 @@ object VietnameseDialectConverter {
      */
     fun toStandardNorthern(input: String): String {
         if (input.isBlank()) return input
-        var result = input
-        for ((regex, replacement) in compiledSouthToNorth) {
-            if (regex.containsMatchIn(result)) {
-                result = regex.replace(result) { match ->
-                    preserveCase(match.value, replacement)
-                }
-            }
-        }
-        return result
+        return southToNorthReplacer.replaceAll(input)
     }
 }

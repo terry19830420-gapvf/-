@@ -10,6 +10,7 @@ data class ConversationMessageEntity(
     val targetLangCode: String,
     val sourceText: String,
     val translatedText: String,
+    val translationSource: String = "offline",
     val isStarred: Boolean = false,
     val timestamp: Long = System.currentTimeMillis(),
 )

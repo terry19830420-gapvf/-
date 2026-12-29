@@ -50,6 +50,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.data.ai.configureAppCheck
 import com.example.data.model.InterpretLanguage
 import com.example.ui.InterpreterViewModel
 import com.example.ui.components.OfflineModelDialog
@@ -90,6 +91,8 @@ private enum class AppDestination(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Must run with launch intent before Compose UI, ViewModels, or Firebase calls.
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             TaiVietTheme {
@@ -323,6 +326,7 @@ private fun AppNavHost(
     val zhSpeechStatus by viewModel.zhSpeechPackStatus.collectAsStateWithLifecycle()
     val viSpeechStatus by viewModel.viSpeechPackStatus.collectAsStateWithLifecycle()
     val isInstallingAll by viewModel.isInstallingAll.collectAsStateWithLifecycle()
+    val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -334,6 +338,7 @@ private fun AppNavHost(
                 messages = messages,
                 settings = settings,
                 modelStatus = modelStatus,
+                isOnline = isOnline,
                 speechState = speechState,
                 speakingUtteranceId = speakingId,
                 onMicClick = requestMicAndListen,

@@ -146,3 +146,23 @@ data class AppSettings(
     val vietnameseDialect: VietnameseDialect = VietnameseDialect.SOUTHERN,
     val preferredViVoiceName: String = "",
 )
+
+enum class TranslationSource(
+    val key: String,
+    val labelZh: String,
+) {
+    AI(key = "ai", labelZh = "AI 翻譯"),
+    OFFLINE(key = "offline", labelZh = "離線翻譯");
+
+    companion object {
+        fun fromKey(key: String?): TranslationSource = when (key) {
+            AI.key -> AI
+            else -> OFFLINE
+        }
+    }
+}
+
+data class TranslationResult(
+    val text: String,
+    val source: TranslationSource,
+)

@@ -18,9 +18,12 @@ import com.example.data.model.PackStatus
 import com.example.data.model.SpeechState
 import com.example.data.model.VietnameseDialect
 import com.example.data.model.VoiceDiagnostics
+import com.example.data.network.NetworkMonitor
 import com.example.data.repository.InterpreterRepository
 import com.example.data.speech.SpeechRecognizerController
 import com.example.data.speech.TextToSpeechController
+import com.example.data.translator.FirebaseAiTranslator
+import com.example.data.translator.HybridTranslatorManager
 import com.example.data.translator.OfflineTranslatorManager
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +46,14 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
 
     private val database = AppDatabase.getInstance(application)
     private val settingsStore = SettingsDataStore(application)
+    private val networkMonitor = NetworkMonitor(application)
     private val translatorManager = OfflineTranslatorManager()
+    private val firebaseAiTranslator = FirebaseAiTranslator()
+    private val hybridTranslator = HybridTranslatorManager(
+        networkMonitor = networkMonitor,
+        firebaseAiTranslator = firebaseAiTranslator,
+        offlineTranslatorManager = translatorManager,
+    )
     private val repository = InterpreterRepository(
         conversationDao = database.conversationDao(),
         phrasebookDao = database.phrasebookDao(),
@@ -70,6 +80,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
 
     val modelStatus: StateFlow<OfflineModelStatus> = repository.modelStatus
+    val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
     val speechState: StateFlow<SpeechState> = speechController.speechState
     val zhSpeechPackStatus: StateFlow<PackStatus> = speechController.zhSpeechPackStatus
     val viSpeechPackStatus: StateFlow<PackStatus> = speechController.viSpeechPackStatus
@@ -160,28 +171,29 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         val currentSettings = settings.value
         viewModelScope.launch {
             speechController.setTranslating(sourceLanguage, text)
-            val result = translatorManager.translate(
+            val result = hybridTranslator.translate(
                 rawText = text,
                 sourceLanguage = sourceLanguage,
                 useTaiwanTerms = currentSettings.useTaiwanTerms,
                 vietnameseDialect = currentSettings.vietnameseDialect,
-                autoDownloadIfMissing = true,
-                requireWifi = currentSettings.requireWifiForDownload,
+                requireWifiForOfflineDownload = currentSettings.requireWifiForDownload,
             )
 
-            result.onSuccess { translated ->
+            result.onSuccess { translation ->
                 speechController.setIdle()
                 val entityId = repository.saveMessage(
                     sourceLanguage = sourceLanguage,
                     sourceText = text,
-                    translatedText = translated,
+                    translatedText = translation.text,
+                    translationSource = translation.source,
                 )
                 val saved = ConversationMessageEntity(
                     id = entityId,
                     sourceLangCode = sourceLanguage.code,
                     targetLangCode = sourceLanguage.opposite().code,
                     sourceText = text,
-                    translatedText = translated,
+                    translatedText = translation.text,
+                    translationSource = translation.source.key,
                 )
                 if (sourceLanguage == InterpretLanguage.ZH_TW) {
                     _lastFaceToFaceZh.value = saved
@@ -190,10 +202,10 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
                 }
 
                 val shouldSpeak = autoSpeakOverride ?: currentSettings.autoSpeak
-                if (shouldSpeak && translated.isNotBlank()) {
+                if (shouldSpeak && translation.text.isNotBlank()) {
                     val targetLang = sourceLanguage.opposite()
                     ttsController.speak(
-                        text = translated,
+                        text = translation.text,
                         language = targetLang,
                         speechRate = currentSettings.speechRate,
                         utteranceKey = "msg_$entityId",
@@ -207,7 +219,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
                 }
             }.onFailure { err ->
                 speechController.setIdle()
-                _toastEvent.tryEmit(err.localizedMessage ?: "翻譯失敗，請確認已下載離線語言包")
+                _toastEvent.tryEmit(err.localizedMessage ?: "目前無法完成翻譯，可先使用常用語或下載離線語言包")
                 if (modelStatus.value !is OfflineModelStatus.Ready) {
                     _showModelDialog.value = true
                 }
@@ -280,9 +292,9 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch {
             val res = translatorManager.downloadModels(requireWifi = settings.value.requireWifiForDownload)
             res.onSuccess {
-                _toastEvent.tryEmit("離線翻譯包下載完成，現在可無網路使用！")
+                _toastEvent.tryEmit("離線備援翻譯包下載完成，無網路時也會自動接手！")
             }.onFailure { err ->
-                _toastEvent.tryEmit(err.localizedMessage ?: "下載失敗，請檢查網路")
+                _toastEvent.tryEmit(err.localizedMessage ?: "下載暫時失敗，稍後可再重試")
             }
         }
     }
@@ -442,6 +454,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     override fun onCleared() {
+        networkMonitor.close()
         speechController.destroy()
         ttsController.shutdown()
         translatorManager.close()
