@@ -327,6 +327,7 @@ private fun AppNavHost(
     val viSpeechStatus by viewModel.viSpeechPackStatus.collectAsStateWithLifecycle()
     val isInstallingAll by viewModel.isInstallingAll.collectAsStateWithLifecycle()
     val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
+    val lastAiStatus by viewModel.lastAiStatus.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -378,6 +379,7 @@ private fun AppNavHost(
             SettingsScreen(
                 settings = settings,
                 modelStatus = modelStatus,
+                lastAiStatus = lastAiStatus,
                 zhSpeechStatus = zhSpeechStatus,
                 viSpeechStatus = viSpeechStatus,
                 isInstallingAll = isInstallingAll,

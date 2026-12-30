@@ -53,8 +53,10 @@ class FirebaseAiTranslator {
             Rules:
             - Output ONLY the translated sentence itself. Never add explanations, notes, pinyin, quotation marks, markdown, or prefixes.
             - Preserve the speaker's politeness, tone, and natural spoken phrasing.
-            - The input comes from voice recognition, so gently infer meaning if there is a minor homophone typo.
-            - Never translate Vietnamese or Taiwanese dishes literally (e.g., phở bò = 牛肉河粉, bánh mì = 越南法國麵包, bún bò Huế = 順化牛肉米線, chả giò / nem rán = 炸春捲, cà phê sữa đá = 冰奶咖啡).
+            - The input comes from voice recognition, so infer the speaker's real meaning from context when there is a homophone typo (e.g., "我們去買洪家喝" clearly means "我們去買紅茶喝" / buying black tea to drink, NOT buying a family name!).
+            - Never output Simplified Chinese when translating into Taiwanese Mandarin; always output Traditional Chinese (正體中文).
+            - Never output English unless the phrase is a proper brand name.
+            - Never translate Vietnamese or Taiwanese dishes literally (e.g., phở bò = 牛肉河粉, bánh mì = 越南法國麵包, bún bò Huế = 順化牛肉米線, miến xào hải sản = 海鮮炒冬粉, chả giò / nem rán = 炸春捲, cà phê sữa đá = 冰奶咖啡).
             """.trimIndent()
         )
     }
@@ -151,6 +153,10 @@ class FirebaseAiTranslator {
 
         val cleaned = raw.trim().trim('"', '「', '」')
         check(cleaned.isNotBlank()) { "AI returned empty translation." }
-        return cleaned
+        return if (sourceLanguage == InterpretLanguage.VI_VN) {
+            TaiwanMandarinConverter.toTaiwanTraditional(cleaned, useTaiwanTerms = useTaiwanTerms)
+        } else {
+            cleaned
+        }
     }
 }

@@ -25,6 +25,8 @@ import com.example.data.speech.TextToSpeechController
 import com.example.data.translator.FirebaseAiTranslator
 import com.example.data.translator.HybridTranslatorManager
 import com.example.data.translator.OfflineTranslatorManager
+import com.example.data.translator.SpokenPhraseHelper
+import com.example.data.translator.TaiwanMandarinConverter
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -81,6 +83,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
 
     val modelStatus: StateFlow<OfflineModelStatus> = repository.modelStatus
     val isOnline: StateFlow<Boolean> = networkMonitor.isOnline
+    val lastAiStatus: StateFlow<String> = hybridTranslator.lastAiStatus
     val speechState: StateFlow<SpeechState> = speechController.speechState
     val zhSpeechPackStatus: StateFlow<PackStatus> = speechController.zhSpeechPackStatus
     val viSpeechPackStatus: StateFlow<PackStatus> = speechController.viSpeechPackStatus
@@ -169,10 +172,17 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         autoSpeakOverride: Boolean? = null,
     ) {
         val currentSettings = settings.value
+        val displaySourceText = if (sourceLanguage == InterpretLanguage.ZH_TW) {
+            SpokenPhraseHelper.fixSpokenZhTypos(
+                TaiwanMandarinConverter.toTaiwanTraditional(text, useTaiwanTerms = currentSettings.useTaiwanTerms)
+            )
+        } else {
+            text
+        }
         viewModelScope.launch {
-            speechController.setTranslating(sourceLanguage, text)
+            speechController.setTranslating(sourceLanguage, displaySourceText)
             val result = hybridTranslator.translate(
-                rawText = text,
+                rawText = displaySourceText,
                 sourceLanguage = sourceLanguage,
                 useTaiwanTerms = currentSettings.useTaiwanTerms,
                 vietnameseDialect = currentSettings.vietnameseDialect,
@@ -183,7 +193,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
                 speechController.setIdle()
                 val entityId = repository.saveMessage(
                     sourceLanguage = sourceLanguage,
-                    sourceText = text,
+                    sourceText = displaySourceText,
                     translatedText = translation.text,
                     translationSource = translation.source,
                 )
@@ -191,7 +201,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
                     id = entityId,
                     sourceLangCode = sourceLanguage.code,
                     targetLangCode = sourceLanguage.opposite().code,
-                    sourceText = text,
+                    sourceText = displaySourceText,
                     translatedText = translation.text,
                     translationSource = translation.source.key,
                 )

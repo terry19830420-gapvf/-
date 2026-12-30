@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import com.example.data.model.InterpretLanguage
 import com.example.data.model.PackStatus
 import com.example.data.model.SpeechState
+import com.example.data.translator.TaiwanMandarinConverter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -398,7 +399,12 @@ class SpeechRecognizerController(
 
             override fun onResults(results: Bundle?) {
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val best = matches?.firstOrNull()?.trim().orEmpty().ifEmpty { lastPartialText.trim() }
+                val rawBest = matches?.firstOrNull()?.trim().orEmpty().ifEmpty { lastPartialText.trim() }
+                val best = if (language == InterpretLanguage.ZH_TW && rawBest.isNotEmpty()) {
+                    TaiwanMandarinConverter.toTaiwanTraditional(rawBest, useTaiwanTerms = true)
+                } else {
+                    rawBest
+                }
                 lastPartialText = ""
                 destroyInternal()
                 if (best.isNotEmpty()) {
@@ -409,11 +415,16 @@ class SpeechRecognizerController(
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
-                val partial = partialResults
+                val rawPartial = partialResults
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?.firstOrNull()
                     ?.trim()
                     .orEmpty()
+                val partial = if (language == InterpretLanguage.ZH_TW && rawPartial.isNotEmpty()) {
+                    TaiwanMandarinConverter.toTaiwanTraditional(rawPartial, useTaiwanTerms = true)
+                } else {
+                    rawPartial
+                }
                 if (partial.isNotEmpty()) {
                     lastPartialText = partial
                     val current = _speechState.value

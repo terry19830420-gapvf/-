@@ -136,7 +136,9 @@ class OfflineTranslatorManager {
             }
 
             val inputForMlKit = when (sourceLanguage) {
-                InterpretLanguage.ZH_TW -> TaiwanMandarinConverter.toSimplified(trimmed)
+                InterpretLanguage.ZH_TW -> TaiwanMandarinConverter.toSimplified(
+                    SpokenPhraseHelper.fixSpokenZhTypos(trimmed)
+                )
                 InterpretLanguage.VI_VN -> {
                     val normalized = VietnameseDialectConverter.toStandardNorthern(trimmed)
                     TaiwanMandarinConverter.applyViInputHints(normalized)
@@ -150,10 +152,16 @@ class OfflineTranslatorManager {
                     input = rawTranslated,
                     targetDialect = vietnameseDialect,
                 )
-                InterpretLanguage.VI_VN -> TaiwanMandarinConverter.toTaiwanTraditional(
-                    input = rawTranslated,
-                    useTaiwanTerms = useTaiwanTerms,
-                )
+                InterpretLanguage.VI_VN -> {
+                    if (SpokenPhraseHelper.looksLikeLeakedEnglish(trimmed, rawTranslated)) {
+                        "$trimmed（離線暫無法直譯此詞）"
+                    } else {
+                        TaiwanMandarinConverter.toTaiwanTraditional(
+                            input = rawTranslated,
+                            useTaiwanTerms = useTaiwanTerms,
+                        )
+                    }
+                }
             }
         }
     }

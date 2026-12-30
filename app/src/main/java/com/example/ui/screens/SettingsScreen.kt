@@ -68,6 +68,7 @@ import java.util.Locale
 fun SettingsScreen(
     settings: AppSettings,
     modelStatus: OfflineModelStatus,
+    lastAiStatus: String = "尚未呼叫 AI 翻譯",
     zhSpeechStatus: PackStatus,
     viSpeechStatus: PackStatus,
     isInstallingAll: Boolean,
@@ -172,6 +173,13 @@ fun SettingsScreen(
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "AI 狀態：$lastAiStatus",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("settings_ai_status_text"),
                             )
                         }
                         if (modelStatus == OfflineModelStatus.Downloading) {

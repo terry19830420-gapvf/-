@@ -372,7 +372,7 @@ object TaiwanMandarinConverter {
         '班' to '班', '裤' to '褲', '玻' to '玻', '门' to '門', '尊' to '尊', '敬' to '敬',
         '欢' to '歡', '迎' to '迎', '人' to '人', '湯' to '湯', '汤' to '湯', '牛' to '牛',
         '您' to '您', '好' to '好', '吗' to '嗎', '呢' to '呢', '吧' to '吧', '啊' to '啊',
-        '里' to '裡', '卷' to '捲', '蛮' to '蠻',
+        '里' to '裡', '卷' to '捲', '蛮' to '蠻', '鲜' to '鮮',
     )
 
     private val s2tMap: Map<Char, Char> by lazy {
@@ -439,6 +439,7 @@ object TaiwanMandarinConverter {
      */
     fun lookupViToZhOverride(viInput: String): String? {
         return viToZhExactOverrides[normalizePhraseKey(viInput)]
+            ?: SpokenPhraseHelper.lookupExtraViToZhOverride(viInput)
     }
 
     /**
@@ -446,13 +447,16 @@ object TaiwanMandarinConverter {
      * translation to Vietnamese respecting the selected [dialect].
      */
     fun lookupZhToViOverride(zhInput: String, dialect: VietnameseDialect): String? {
-        val simp = toSimplified(zhInput)
+        val simp = toSimplified(SpokenPhraseHelper.fixSpokenZhTypos(zhInput))
         val key = normalizePhraseKey(simp)
-        val pair = zhToViExactOverrides[key] ?: return null
-        return when (dialect) {
-            VietnameseDialect.NORTHERN -> pair.first
-            VietnameseDialect.SOUTHERN -> pair.second
+        val pair = zhToViExactOverrides[key]
+        if (pair != null) {
+            return when (dialect) {
+                VietnameseDialect.NORTHERN -> pair.first
+                VietnameseDialect.SOUTHERN -> pair.second
+            }
         }
+        return SpokenPhraseHelper.lookupExtraZhToViOverride(simp, dialect)
     }
 
     /**
@@ -466,7 +470,7 @@ object TaiwanMandarinConverter {
                 result = regex.replace(result, hint)
             }
         }
-        return result
+        return SpokenPhraseHelper.applyExtraViHints(result)
     }
 
     /**

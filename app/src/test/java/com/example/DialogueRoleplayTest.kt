@@ -202,4 +202,44 @@ class DialogueRoleplayTest {
             TaiwanMandarinConverter.toTaiwanTraditional("没关系，欢迎光临！").startsWith("沒關係"),
         )
     }
+
+    @Test
+    fun `real device screenshot regression checks`() {
+        // 1. Speech recognizer returning Simplified Chinese must be normalized to Taiwan Traditional
+        assertTrue(
+            TaiwanMandarinConverter.toTaiwanTraditional("我们去买", useTaiwanTerms = true) == "我們去買",
+        )
+        val rawSpoken = "我们去买洪家喝"
+        val normalizedTraditional = TaiwanMandarinConverter.toTaiwanTraditional(rawSpoken, useTaiwanTerms = true)
+        val repaired = com.example.data.translator.SpokenPhraseHelper.fixSpokenZhTypos(normalizedTraditional)
+        assertTrue("Expected 我們去買紅茶喝 but got: $repaired", repaired == "我們去買紅茶喝")
+
+        // Ensure family name 洪家 outside drink/buy context is NOT altered
+        assertTrue(
+            com.example.data.translator.SpokenPhraseHelper.fixSpokenZhTypos("我住在洪家附近") == "我住在洪家附近",
+        )
+
+        // Exact offline override for 我們去買紅茶喝
+        assertTrue(
+            TaiwanMandarinConverter.lookupZhToViOverride(repaired, VietnameseDialect.SOUTHERN) ==
+                "Mình đi mua hồng trà uống nha",
+        )
+
+        // 3. Vietnamese seafood noodle dish override + English pivot leak detection
+        assertTrue(
+            TaiwanMandarinConverter.lookupViToZhOverride("miến xào hải sản") == "海鮮炒冬粉",
+        )
+        assertTrue(
+            com.example.data.translator.SpokenPhraseHelper.looksLikeLeakedEnglish(
+                originalVi = "miến xào hải sản",
+                mlKitZhOutput = "Smeri Fried Seafood",
+            ),
+        )
+        assertFalse(
+            com.example.data.translator.SpokenPhraseHelper.looksLikeLeakedEnglish(
+                originalVi = "miến xào hải sản",
+                mlKitZhOutput = "海鮮炒冬粉",
+            ),
+        )
+    }
 }

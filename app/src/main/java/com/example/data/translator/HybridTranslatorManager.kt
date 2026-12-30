@@ -7,6 +7,9 @@ import com.example.data.model.TranslationSource
 import com.example.data.model.VietnameseDialect
 import com.example.data.network.NetworkMonitor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "HybridTranslator"
 
@@ -24,6 +27,9 @@ class HybridTranslatorManager(
     private val firebaseAiTranslator: FirebaseAiTranslator,
     private val offlineTranslatorManager: OfflineTranslatorManager,
 ) {
+    private val _lastAiStatus = MutableStateFlow("尚未呼叫 AI 翻譯")
+    val lastAiStatus: StateFlow<String> = _lastAiStatus.asStateFlow()
+
     suspend fun translate(
         rawText: String,
         sourceLanguage: InterpretLanguage,
@@ -45,12 +51,28 @@ class HybridTranslatorManager(
                     useTaiwanTerms = useTaiwanTerms,
                     dialect = vietnameseDialect,
                 )
+                _lastAiStatus.value = "AI 翻譯運作正常"
                 return Result.success(TranslationResult(aiText, TranslationSource.AI))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Firebase AI translation failed; silently falling back to offline", e)
+                val msg = e.message.orEmpty()
+                _lastAiStatus.value = when {
+                    msg.contains("403") || msg.contains("app check", ignoreCase = true) ->
+                        "AI 改走離線：App Check 驗證未通過 (403)"
+                    msg.contains("429") || msg.contains("quota", ignoreCase = true) ->
+                        "AI 改走離線：額度暫時已滿 (429)"
+                    msg.contains("400") || msg.contains("404") ->
+                        "AI 改走離線：模型或請求設定錯誤 (${msg.take(60)})"
+                    msg.contains("timeout", ignoreCase = true) ->
+                        "AI 改走離線：連線逾時"
+                    else ->
+                        "AI 改走離線：${msg.take(80).ifBlank { e.javaClass.simpleName }}"
+                }
+                Log.w(TAG, "Firebase AI translation failed; silently falling back to offline: ${_lastAiStatus.value}", e)
             }
+        } else {
+            _lastAiStatus.value = "目前離線，自動使用離線翻譯"
         }
 
         // 2. Seamless offline fallback: exact phrase overrides + ML Kit offline engine
