@@ -150,9 +150,13 @@ data class AppSettings(
 enum class TranslationSource(
     val key: String,
     val labelZh: String,
+    val labelVi: String,
 ) {
-    AI(key = "ai", labelZh = "AI 翻譯"),
-    OFFLINE(key = "offline", labelZh = "離線翻譯");
+    AI(key = "ai", labelZh = "AI 翻譯", labelVi = "Dịch AI"),
+    OFFLINE(key = "offline", labelZh = "離線翻譯", labelVi = "Dịch ngoại tuyến");
+
+    val bilingualLabel: String
+        get() = "$labelZh · $labelVi"
 
     companion object {
         fun fromKey(key: String?): TranslationSource = when (key) {

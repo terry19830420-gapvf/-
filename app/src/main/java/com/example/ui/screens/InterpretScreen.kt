@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Stop
@@ -106,6 +107,7 @@ fun InterpretScreen(
     onClearError: () -> Unit,
     onTextSubmit: (InterpretLanguage, String) -> Unit,
     onSpeak: (String, InterpretLanguage, String) -> Unit,
+    onSpeakSlow: (String, InterpretLanguage, String) -> Unit = { t, l, k -> onSpeak(t, l, k) },
     onToggleStar: (ConversationMessageEntity) -> Unit,
     onDeleteMessage: (Long) -> Unit,
     onShowFullscreen: (String, String, InterpretLanguage) -> Unit,
@@ -257,6 +259,7 @@ fun InterpretScreen(
                             message = msg,
                             scaleFactor = settings.displayScale.factor,
                             isSpeaking = speakingUtteranceId == "msg_${msg.id}",
+                            isSpeakingSlow = speakingUtteranceId == "msg_slow_${msg.id}",
                             onReplay = {
                                 val targetLang = if (msg.targetLangCode == InterpretLanguage.ZH_TW.code) {
                                     InterpretLanguage.ZH_TW
@@ -265,9 +268,17 @@ fun InterpretScreen(
                                 }
                                 onSpeak(msg.translatedText, targetLang, "msg_${msg.id}")
                             },
+                            onReplaySlow = {
+                                val targetLang = if (msg.targetLangCode == InterpretLanguage.ZH_TW.code) {
+                                    InterpretLanguage.ZH_TW
+                                } else {
+                                    InterpretLanguage.VI_VN
+                                }
+                                onSpeakSlow(msg.translatedText, targetLang, "msg_slow_${msg.id}")
+                            },
                             onCopy = {
                                 clipboard.setText(AnnotatedString(msg.translatedText))
-                                onNotify("已複製譯文")
+                                onNotify("已複製譯文 · Đã sao chép")
                             },
                             onToggleStar = { onToggleStar(msg) },
                             onFullscreen = {
@@ -321,7 +332,7 @@ fun InterpretScreen(
                                             }
                                         )
                                         if (speechState.usingOnlineFallback) {
-                                            append("（連線辨識）")
+                                            append("（連線辨識 · Online）")
                                         }
                                     },
                                     style = MaterialTheme.typography.labelLarge,
@@ -376,7 +387,7 @@ fun InterpretScreen(
                             )
                             Column {
                                 Text(
-                                    text = "翻譯中…",
+                                    text = "翻譯中… · Đang dịch…",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
@@ -421,7 +432,7 @@ fun InterpretScreen(
                                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                                 modifier = Modifier.testTag("banner_download_speech_pack"),
                                             ) {
-                                                Text("一鍵安裝離線語音包", fontWeight = FontWeight.Bold)
+                                                Text("安裝離線語音 · Tải gói giọng", fontWeight = FontWeight.Bold)
                                             }
                                         }
                                         if (speechState.canOpenVoiceSettings) {
@@ -432,7 +443,7 @@ fun InterpretScreen(
                                                 },
                                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
                                             ) {
-                                                Text("系統設定")
+                                                Text("系統設定 · Cài đặt")
                                             }
                                         }
                                     }
@@ -441,7 +452,7 @@ fun InterpretScreen(
                             IconButton(onClick = onClearError) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "關閉提示",
+                                    contentDescription = "關閉提示 · Đóng",
                                     tint = MaterialTheme.colorScheme.onErrorContainer,
                                 )
                             }
@@ -775,7 +786,9 @@ private fun ConversationBubbleCard(
     message: ConversationMessageEntity,
     scaleFactor: Float,
     isSpeaking: Boolean,
+    isSpeakingSlow: Boolean,
     onReplay: () -> Unit,
+    onReplaySlow: () -> Unit,
     onCopy: () -> Unit,
     onToggleStar: () -> Unit,
     onFullscreen: () -> Unit,
@@ -833,7 +846,7 @@ private fun ConversationBubbleCard(
                     IconButton(onClick = onDelete) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "刪除此筆紀錄",
+                            contentDescription = "刪除此筆紀錄 · Xoá",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp),
                         )
@@ -860,58 +873,79 @@ private fun ConversationBubbleCard(
                 )
 
                 val txSource = TranslationSource.fromKey(message.translationSource)
-                Spacer(modifier = Modifier.height(4.dp))
+                val sourceColor = if (txSource == TranslationSource.AI) {
+                    ext.zhAccent.copy(alpha = 0.9f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("translation_source_${message.id}"),
+                ) {
+                    Icon(
+                        imageVector = if (txSource == TranslationSource.AI) {
+                            Icons.Rounded.AutoAwesome
+                        } else {
+                            Icons.Rounded.OfflinePin
+                        },
+                        contentDescription = null,
+                        tint = if (txSource == TranslationSource.AI) {
+                            ext.zhAccent.copy(alpha = 0.85f)
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                        },
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Text(
+                        text = txSource.bilingualLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = sourceColor,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier
-                            .padding(end = 4.dp)
-                            .testTag("translation_source_${message.id}"),
+                    IconButton(
+                        onClick = onReplay,
+                        modifier = Modifier.testTag("replay_button_${message.id}"),
                     ) {
-                        Icon(
-                            imageVector = if (txSource == TranslationSource.AI) {
-                                Icons.Rounded.AutoAwesome
-                            } else {
-                                Icons.Rounded.OfflinePin
-                            },
-                            contentDescription = null,
-                            tint = if (txSource == TranslationSource.AI) {
-                                ext.zhAccent.copy(alpha = 0.85f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
-                            },
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = txSource.labelZh,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (txSource == TranslationSource.AI) {
-                                ext.zhAccent.copy(alpha = 0.9f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-                            },
-                        )
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                    IconButton(onClick = onReplay) {
                         Icon(
                             imageVector = if (isSpeaking) Icons.Rounded.Stop else Icons.AutoMirrored.Rounded.VolumeUp,
-                            contentDescription = "播放譯文語音",
+                            contentDescription = "播放譯文語音 · Phát âm",
                             tint = targetAccent,
                             modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = onReplaySlow,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        modifier = Modifier.testTag("replay_slow_button_${message.id}"),
+                    ) {
+                        Icon(
+                            imageVector = if (isSpeakingSlow) Icons.Rounded.Stop else Icons.Rounded.SlowMotionVideo,
+                            contentDescription = "慢速朗讀 0.75x · Đọc chậm",
+                            tint = targetAccent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = if (isSpeakingSlow) "停止" else "慢速",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = targetAccent,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
                         )
                     }
                     IconButton(onClick = onCopy) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "複製譯文",
+                            contentDescription = "複製譯文 · Sao chép",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp),
                         )
@@ -919,7 +953,7 @@ private fun ConversationBubbleCard(
                     IconButton(onClick = onToggleStar) {
                         Icon(
                             imageVector = if (message.isStarred) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                            contentDescription = "收藏至常用語",
+                            contentDescription = "收藏至常用語 · Lưu",
                             tint = if (message.isStarred) ext.warningAmber else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(21.dp),
                         )
@@ -927,11 +961,10 @@ private fun ConversationBubbleCard(
                     IconButton(onClick = onFullscreen) {
                         Icon(
                             imageVector = Icons.Rounded.OpenInFull,
-                            contentDescription = "放大顯示給對方看",
+                            contentDescription = "放大顯示給對方看 · Phóng to",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(19.dp),
                         )
-                    }
                     }
                 }
             }

@@ -194,6 +194,25 @@ fun OfflineModelDialog(
                     status = viSpeechStatus,
                 )
 
+                val needsManualSpeechGuide = zhSpeechStatus is PackStatus.Failed ||
+                    zhSpeechStatus is PackStatus.Unsupported ||
+                    viSpeechStatus is PackStatus.Failed ||
+                    viSpeechStatus is PackStatus.Unsupported
+                if (needsManualSpeechGuide) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = ext.warningAmberContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "部分手機（如三星）需在「系統設定 → Google 語音 → 離線語音辨識」手動下載「中文（台灣）」，完成後即會顯示已安裝。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Row(
@@ -331,13 +350,13 @@ fun PackStatusRow(
                 Icon(
                     imageVector = Icons.Rounded.ErrorOutline,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
+                    tint = ext.warningAmber,
                     modifier = Modifier.size(15.dp),
                 )
-                Text("需改用設定", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                Text("需手動下載", style = MaterialTheme.typography.labelSmall, color = ext.warningAmber)
             }
             PackStatus.Unsupported -> Text(
-                "請由設定安裝",
+                "需手動下載",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

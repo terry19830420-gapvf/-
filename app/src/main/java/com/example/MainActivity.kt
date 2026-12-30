@@ -277,6 +277,9 @@ private fun TaiVietInterpreterApp(
                 speechState = speechState,
                 onMicClick = requestMicAndListen,
                 onSpeak = { text, lang, key -> viewModel.speakMessage(text, lang, key) },
+                onSpeakSlow = { text, lang, key ->
+                    viewModel.speakMessage(text, lang, key, speechRateOverride = 0.75f)
+                },
                 onExit = { viewModel.setFaceToFaceMode(false) },
             )
         }
@@ -347,6 +350,9 @@ private fun AppNavHost(
                 onClearError = { viewModel.clearSpeechError() },
                 onTextSubmit = { lang, text -> viewModel.translateText(lang, text) },
                 onSpeak = { text, lang, key -> viewModel.speakMessage(text, lang, key) },
+                onSpeakSlow = { text, lang, key ->
+                    viewModel.speakMessage(text, lang, key, speechRateOverride = 0.75f)
+                },
                 onToggleStar = { viewModel.toggleMessageStar(it) },
                 onDeleteMessage = { viewModel.deleteMessage(it) },
                 onShowFullscreen = { p, s, l -> viewModel.showFullscreenCard(p, s, l) },

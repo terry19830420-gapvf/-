@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,7 @@ fun FaceToFaceScreen(
     speechState: SpeechState,
     onMicClick: (InterpretLanguage) -> Unit,
     onSpeak: (String, InterpretLanguage, String) -> Unit,
+    onSpeakSlow: (String, InterpretLanguage, String) -> Unit = { t, l, k -> onSpeak(t, l, k) },
     onExit: () -> Unit,
 ) {
     BackHandler(onBack = onExit)
@@ -68,7 +71,7 @@ fun FaceToFaceScreen(
             displayedTranslation = lastFromZh?.translatedText.orEmpty(),
             displayedOriginal = lastFromZh?.sourceText.orEmpty(),
             translationSourceLabel = lastFromZh?.let {
-                TranslationSource.fromKey(it.translationSource).labelZh
+                TranslationSource.fromKey(it.translationSource).bilingualLabel
             },
             emptyHint = "Chạm micro để nói tiếng Việt",
             micLabel = "Nói tiếng Việt",
@@ -80,6 +83,12 @@ fun FaceToFaceScreen(
                     onSpeak(it.translatedText, InterpretLanguage.VI_VN, "ftf_vi_${it.id}")
                 }
             },
+            onReplaySlow = {
+                lastFromZh?.let {
+                    onSpeakSlow(it.translatedText, InterpretLanguage.VI_VN, "ftf_vi_slow_${it.id}")
+                }
+            },
+            slowLabel = "Chậm",
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -122,7 +131,7 @@ fun FaceToFaceScreen(
             displayedTranslation = lastFromVi?.translatedText.orEmpty(),
             displayedOriginal = lastFromVi?.sourceText.orEmpty(),
             translationSourceLabel = lastFromVi?.let {
-                TranslationSource.fromKey(it.translationSource).labelZh
+                TranslationSource.fromKey(it.translationSource).bilingualLabel
             },
             emptyHint = "點擊麥克風說台灣國語",
             micLabel = "說中文",
@@ -134,6 +143,12 @@ fun FaceToFaceScreen(
                     onSpeak(it.translatedText, InterpretLanguage.ZH_TW, "ftf_zh_${it.id}")
                 }
             },
+            onReplaySlow = {
+                lastFromVi?.let {
+                    onSpeakSlow(it.translatedText, InterpretLanguage.ZH_TW, "ftf_zh_slow_${it.id}")
+                }
+            },
+            slowLabel = "慢速",
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -153,6 +168,8 @@ private fun FaceToFaceHalfPane(
     speechState: SpeechState,
     onMicClick: () -> Unit,
     onReplay: () -> Unit,
+    onReplaySlow: () -> Unit,
+    slowLabel: String,
     modifier: Modifier = Modifier,
 ) {
     val ext = TaiVietTokens.colors
@@ -186,12 +203,34 @@ private fun FaceToFaceHalfPane(
                 )
             }
             if (displayedTranslation.isNotBlank()) {
-                FilledTonalIconButton(onClick = onReplay) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                        contentDescription = "播放語音",
-                        tint = accent,
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TextButton(
+                        onClick = onReplaySlow,
+                        modifier = Modifier.testTag("ftf_slow_${language.code}"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SlowMotionVideo,
+                            contentDescription = "慢速朗讀 0.75x · Đọc chậm",
+                            tint = accent,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = slowLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = accent,
+                        )
+                    }
+                    FilledTonalIconButton(onClick = onReplay) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                            contentDescription = "播放語音 · Phát âm",
+                            tint = accent,
+                        )
+                    }
                 }
             }
         }

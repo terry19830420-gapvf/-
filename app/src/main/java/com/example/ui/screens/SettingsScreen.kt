@@ -364,6 +364,40 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(10.dp))
                     PackStatusRow(label = "台灣國語離線辨識（zh-TW）", status = zhSpeechStatus)
                     PackStatusRow(label = "越南語離線辨識（vi-VN）", status = viSpeechStatus)
+                    if (
+                        zhSpeechStatus is PackStatus.Failed ||
+                        zhSpeechStatus is PackStatus.Unsupported ||
+                        zhSpeechStatus is PackStatus.NotInstalled ||
+                        viSpeechStatus is PackStatus.Failed ||
+                        viSpeechStatus is PackStatus.Unsupported ||
+                        viSpeechStatus is PackStatus.NotInstalled
+                    ) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = ext.warningAmberContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("speech_pack_manual_guide"),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Text(
+                                    text = "台灣國語（zh-TW）若顯示「需手動下載」",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "部分手機（如三星 Galaxy）由 Google 語音服務統一管理，無法從 App 內一鍵下載；不影響有網路時的即時辨識與 AI 翻譯。若要完全離線使用：\n1. 點下方「語音輸入設定」\n2. 確認預設為 Google → 進入「離線語音辨識」\n3. 下載「中文（台灣）」，完成後按右上角重新整理",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant,
                         modifier = Modifier.padding(vertical = 6.dp),

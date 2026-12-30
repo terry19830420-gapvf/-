@@ -237,7 +237,12 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun speakMessage(text: String, language: InterpretLanguage, key: String) {
+    fun speakMessage(
+        text: String,
+        language: InterpretLanguage,
+        key: String,
+        speechRateOverride: Float? = null,
+    ) {
         if (speakingUtteranceId.value == key) {
             ttsController.stop()
             return
@@ -245,7 +250,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         ttsController.speak(
             text = text,
             language = language,
-            speechRate = settings.value.speechRate,
+            speechRate = speechRateOverride ?: settings.value.speechRate,
             utteranceKey = key,
             preferredViVoiceName = settings.value.preferredViVoiceName,
         )
@@ -258,7 +263,9 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
     fun toggleMessageStar(message: ConversationMessageEntity) {
         viewModelScope.launch {
             val nowStarred = repository.toggleMessageStar(message)
-            _toastEvent.tryEmit(if (nowStarred) "已加入常用語收藏" else "已從收藏移除")
+            _toastEvent.tryEmit(
+                if (nowStarred) "已加入常用語收藏 · Đã lưu" else "已從收藏移除 · Đã bỏ lưu"
+            )
         }
     }
 
@@ -294,7 +301,7 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
     fun deletePhrase(id: Long) {
         viewModelScope.launch {
             repository.deletePhrase(id)
-            _toastEvent.tryEmit("已刪除自訂常用語")
+            _toastEvent.tryEmit("已刪除自訂常用語 · Đã xoá")
         }
     }
 

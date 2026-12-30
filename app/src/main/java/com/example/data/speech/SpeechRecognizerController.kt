@@ -365,27 +365,27 @@ class SpeechRecognizerController(
 
                 val (msg, openSettings, canDownload) = when (error) {
                     SpeechRecognizer.ERROR_AUDIO ->
-                        Triple("麥克風錄音發生錯誤，請確認其他 App 未佔用。", false, false)
+                        Triple("麥克風錄音錯誤，請確認其他 App 未佔用。· Lỗi micro.", false, false)
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        Triple("請先授予麥克風權限。", false, false)
+                        Triple("請先授予麥克風權限。· Vui lòng cấp quyền micro.", false, false)
                     SpeechRecognizer.ERROR_NETWORK,
                     SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        Triple("尚未安裝 ${language.displayName} 離線語音包，可點下方下載或改用打字輸入。", true, true)
+                        Triple("尚未安裝 ${language.displayName} 離線語音包，可點下方下載或打字。· Chưa có gói giọng ngoại tuyến.", true, true)
                     SpeechRecognizer.ERROR_NO_MATCH ->
                         Triple(
-                            if (language == InterpretLanguage.ZH_TW) "沒有聽清楚，請再說一次。" else "Chưa nghe rõ, vui lòng nói lại.",
+                            "沒有聽清楚，請再說一次。· Chưa nghe rõ, vui lòng nói lại.",
                             false,
                             false,
                         )
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
-                        Triple("辨識引擎忙碌中，請稍後再試。", false, false)
+                        Triple("辨識引擎忙碌中，請稍後再試。· Hệ thống bận, thử lại sau.", false, false)
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        Triple("未偵測到語音輸入。", false, false)
+                        Triple("未偵測到語音輸入。· Chưa nghe thấy giọng nói.", false, false)
                     SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
                     SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                        Triple("尚未安裝 ${language.displayName} 離線語音包，點下方即可一鍵下載。", true, true)
+                        Triple("尚未安裝 ${language.displayName} 離線語音包，點下方安裝。· Chưa có gói giọng ngoại tuyến.", true, true)
                     else ->
-                        Triple("語音辨識暫時不可用（錯誤碼 $error），可改用打字輸入。", false, false)
+                        Triple("語音辨識暫時不可用（$error），可改用打字。· Tạm lỗi nhận diện ($error).", false, false)
                 }
 
                 _speechState.value = SpeechState.Error(

@@ -150,7 +150,7 @@ fun PhrasebookScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("搜尋中文或越南語…") },
+                placeholder = { Text("搜尋中文或越南語… · Tìm kiếm") },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -202,9 +202,9 @@ fun PhrasebookScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = if (selectedCategory == PhraseCategory.STARRED) {
-                                "尚未收藏任何常用語"
+                                "尚未收藏任何常用語 · Chưa có câu đã lưu"
                             } else {
-                                "找不到符合的句子"
+                                "找不到符合的句子 · Không tìm thấy"
                             },
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -212,9 +212,10 @@ fun PhrasebookScreen(
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "可點右下角「+」新增自己的雙語常用句。",
+                            text = "可點右下角「+」新增自己的雙語常用句。· Chạm + để thêm câu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
                 }
@@ -245,7 +246,7 @@ fun PhrasebookScreen(
                             onToggleStar = { onToggleStar(phrase) },
                             onCopy = {
                                 clipboard.setText(AnnotatedString("${phrase.zhTwText}\n$localizedVi"))
-                                onNotify("已複製雙語句子")
+                                onNotify("已複製雙語句子 · Đã sao chép")
                             },
                             onFullscreen = {
                                 onShowFullscreen(localizedVi, phrase.zhTwText, InterpretLanguage.VI_VN)
