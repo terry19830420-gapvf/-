@@ -142,7 +142,11 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         speechController.startListening(language)
     }
 
+    private var activeTranslateJob: kotlinx.coroutines.Job? = null
+
     fun cancelListening() {
+        activeTranslateJob?.cancel()
+        activeTranslateJob = null
         speechController.cancel()
     }
 
@@ -179,59 +183,66 @@ class InterpreterViewModel(application: Application) : AndroidViewModel(applicat
         } else {
             text
         }
-        viewModelScope.launch {
-            speechController.setTranslating(sourceLanguage, displaySourceText)
-            val result = hybridTranslator.translate(
-                rawText = displaySourceText,
-                sourceLanguage = sourceLanguage,
-                useTaiwanTerms = currentSettings.useTaiwanTerms,
-                vietnameseDialect = currentSettings.vietnameseDialect,
-                requireWifiForOfflineDownload = currentSettings.requireWifiForDownload,
-            )
-
-            result.onSuccess { translation ->
-                speechController.setIdle()
-                val entityId = repository.saveMessage(
+        activeTranslateJob?.cancel()
+        activeTranslateJob = viewModelScope.launch {
+            try {
+                speechController.setTranslating(sourceLanguage, displaySourceText)
+                val result = hybridTranslator.translate(
+                    rawText = displaySourceText,
                     sourceLanguage = sourceLanguage,
-                    sourceText = displaySourceText,
-                    translatedText = translation.text,
-                    translationSource = translation.source,
+                    useTaiwanTerms = currentSettings.useTaiwanTerms,
+                    vietnameseDialect = currentSettings.vietnameseDialect,
+                    requireWifiForOfflineDownload = currentSettings.requireWifiForDownload,
                 )
-                val saved = ConversationMessageEntity(
-                    id = entityId,
-                    sourceLangCode = sourceLanguage.code,
-                    targetLangCode = sourceLanguage.opposite().code,
-                    sourceText = displaySourceText,
-                    translatedText = translation.text,
-                    translationSource = translation.source.key,
-                )
-                if (sourceLanguage == InterpretLanguage.ZH_TW) {
-                    _lastFaceToFaceZh.value = saved
-                } else {
-                    _lastFaceToFaceVi.value = saved
-                }
 
-                val shouldSpeak = autoSpeakOverride ?: currentSettings.autoSpeak
-                if (shouldSpeak && translation.text.isNotBlank()) {
-                    val targetLang = sourceLanguage.opposite()
-                    ttsController.speak(
-                        text = translation.text,
-                        language = targetLang,
-                        speechRate = currentSettings.speechRate,
-                        utteranceKey = "msg_$entityId",
-                        preferredViVoiceName = currentSettings.preferredViVoiceName,
-                        onDone = {
-                            if (allowContinuousNext && currentSettings.continuousMode) {
-                                speechController.startListening(targetLang)
-                            }
-                        },
+                result.onSuccess { translation ->
+                    speechController.setIdle()
+                    val entityId = repository.saveMessage(
+                        sourceLanguage = sourceLanguage,
+                        sourceText = displaySourceText,
+                        translatedText = translation.text,
+                        translationSource = translation.source,
                     )
+                    val saved = ConversationMessageEntity(
+                        id = entityId,
+                        sourceLangCode = sourceLanguage.code,
+                        targetLangCode = sourceLanguage.opposite().code,
+                        sourceText = displaySourceText,
+                        translatedText = translation.text,
+                        translationSource = translation.source.key,
+                    )
+                    if (sourceLanguage == InterpretLanguage.ZH_TW) {
+                        _lastFaceToFaceZh.value = saved
+                    } else {
+                        _lastFaceToFaceVi.value = saved
+                    }
+
+                    val shouldSpeak = autoSpeakOverride ?: currentSettings.autoSpeak
+                    if (shouldSpeak && translation.text.isNotBlank()) {
+                        val targetLang = sourceLanguage.opposite()
+                        ttsController.speak(
+                            text = translation.text,
+                            language = targetLang,
+                            speechRate = currentSettings.speechRate,
+                            utteranceKey = "msg_$entityId",
+                            preferredViVoiceName = currentSettings.preferredViVoiceName,
+                            onDone = {
+                                if (allowContinuousNext && currentSettings.continuousMode) {
+                                    speechController.startListening(targetLang)
+                                }
+                            },
+                        )
+                    }
+                }.onFailure { err ->
+                    speechController.setIdle()
+                    _toastEvent.tryEmit(err.localizedMessage ?: "目前無法完成翻譯，可先使用常用語或下載離線語言包")
+                    if (modelStatus.value !is OfflineModelStatus.Ready) {
+                        _showModelDialog.value = true
+                    }
                 }
-            }.onFailure { err ->
-                speechController.setIdle()
-                _toastEvent.tryEmit(err.localizedMessage ?: "目前無法完成翻譯，可先使用常用語或下載離線語言包")
-                if (modelStatus.value !is OfflineModelStatus.Ready) {
-                    _showModelDialog.value = true
+            } finally {
+                if (speechController.speechState.value is SpeechState.Translating) {
+                    speechController.setIdle()
                 }
             }
         }

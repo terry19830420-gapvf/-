@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -131,7 +132,9 @@ class OfflineTranslatorManager {
                 val conditions = DownloadConditions.Builder().apply {
                     if (requireWifi) requireWifi()
                 }.build()
-                translator.downloadModelIfNeeded(conditions).awaitResult()
+                withTimeout(12_000L) {
+                    translator.downloadModelIfNeeded(conditions).awaitResult()
+                }
                 refreshModelStatus()
             }
 
@@ -145,7 +148,9 @@ class OfflineTranslatorManager {
                 }
             }
 
-            val rawTranslated = translator.translate(inputForMlKit).awaitResult()
+            val rawTranslated = withTimeout(8_000L) {
+                translator.translate(inputForMlKit).awaitResult()
+            }
 
             when (sourceLanguage) {
                 InterpretLanguage.ZH_TW -> VietnameseDialectConverter.localize(

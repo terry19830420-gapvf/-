@@ -7,11 +7,16 @@ import com.example.data.model.TranslationSource
 import com.example.data.model.VietnameseDialect
 import com.example.data.network.NetworkMonitor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeout
 
 private const val TAG = "HybridTranslator"
+private const val OFFLINE_FALLBACK_TIMEOUT_MS = 15_000L
 
 /**
  * Automatically chooses the best translation engine without prompting the user:
@@ -57,6 +62,10 @@ class HybridTranslatorManager(
                     )
                     _lastAiStatus.value = "AI 翻譯運作正常"
                     return Result.success(TranslationResult(aiText, TranslationSource.AI))
+                } catch (e: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    _lastAiStatus.value = "AI 改走離線：連線逾時"
+                    Log.w(TAG, "Firebase AI timed out; silently falling back to offline", e)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -71,9 +80,9 @@ class HybridTranslatorManager(
                             msg.contains("forbidden", ignoreCase = true) ||
                             msg.contains("unauthenticated", ignoreCase = true) ->
                             if (com.example.BuildConfig.DEBUG) {
-                                "AI 改走離線：App Check 開發驗證未登記 (403)（正式版會自動驗證）"
+                                "AI 改走離線：App Check 開發驗證未登記 (403)"
                             } else {
-                                "AI 改走離線：App Check 驗證未通過 (403)"
+                                "AI 改走離線：App Check 驗證未通過 (403) · ${msg.take(100)}"
                             }
                         msg.contains("429") || msg.contains("quota", ignoreCase = true) ->
                             "AI 改走離線：額度暫時已滿 (429)"
@@ -91,16 +100,24 @@ class HybridTranslatorManager(
             _lastAiStatus.value = "目前離線，自動使用離線翻譯"
         }
 
-        // 2. Seamless offline fallback: exact phrase overrides + ML Kit offline engine
-        return offlineTranslatorManager.translate(
-            rawText = trimmed,
-            sourceLanguage = sourceLanguage,
-            useTaiwanTerms = useTaiwanTerms,
-            vietnameseDialect = vietnameseDialect,
-            autoDownloadIfMissing = networkMonitor.isInternetAvailable(),
-            requireWifi = requireWifiForOfflineDownload,
-        ).map { offlineText ->
-            TranslationResult(offlineText, TranslationSource.OFFLINE)
+        // 2. Seamless offline fallback: exact phrase overrides + ML Kit offline engine (bounded timeout)
+        return try {
+            withTimeout(OFFLINE_FALLBACK_TIMEOUT_MS) {
+                offlineTranslatorManager.translate(
+                    rawText = trimmed,
+                    sourceLanguage = sourceLanguage,
+                    useTaiwanTerms = useTaiwanTerms,
+                    vietnameseDialect = vietnameseDialect,
+                    autoDownloadIfMissing = networkMonitor.isInternetAvailable(),
+                    requireWifi = requireWifiForOfflineDownload,
+                ).map { offlineText ->
+                    TranslationResult(offlineText, TranslationSource.OFFLINE)
+                }
+            }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "Offline fallback timed out after ${OFFLINE_FALLBACK_TIMEOUT_MS}ms", e)
+            Result.failure(Exception("翻譯逾時，請稍後重試或先確認離線模型已下載完成。"))
         }
     }
 }

@@ -385,7 +385,7 @@ fun InterpretScreen(
                                 modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.5.dp,
                             )
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "翻譯中… · Đang dịch…",
                                     style = MaterialTheme.typography.labelLarge,
@@ -397,6 +397,16 @@ fun InterpretScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            IconButton(
+                                onClick = onCancelListening,
+                                modifier = Modifier.testTag("cancel_translating_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "取消翻譯 · Huỷ",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }

@@ -126,9 +126,11 @@ fun configureAppCheck(context: Context, intent: Intent?) {
                     )
                     Log.d(TAG, "RecaptchaAppCheckProviderFactory installed.")
                 } else {
+                    firebaseInitDiagnostic = "recaptcha_site_key 為空，正式版 App Check 無法啟動"
                     Log.e(TAG, "recaptcha_site_key resource string is blank.")
                 }
             } else {
+                firebaseInitDiagnostic = "缺少 recaptcha_site_key 設定，正式版 App Check 無法啟動"
                 Log.e(TAG, "recaptcha_site_key string resource not found in package.")
             }
         }
