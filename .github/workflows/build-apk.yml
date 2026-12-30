@@ -74,6 +74,24 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Verify Firebase config (app/google-services.json)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Restored app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
+          fi
+          if [ ! -f app/google-services.json ]; then
+            echo "::error::Missing app/google-services.json! Firebase AI (Gemini) will NOT work without it. Commit/sync app/google-services.json or add it as a GitHub Secret named GOOGLE_SERVICES_JSON."
+            exit 1
+          fi
+          if ! grep -q "com.aistudio.taivietinterpret.xqvkpz" app/google-services.json; then
+            echo "::error::app/google-services.json does not contain package_name com.aistudio.taivietinterpret.xqvkpz"
+            exit 1
+          fi
+          echo "Verified app/google-services.json contains com.aistudio.taivietinterpret.xqvkpz"
+
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
 

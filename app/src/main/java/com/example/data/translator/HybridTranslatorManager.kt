@@ -44,32 +44,48 @@ class HybridTranslatorManager(
 
         // 1. Online-first: silently use Firebase AI (Gemini) when internet is available
         if (networkMonitor.isInternetAvailable()) {
-            try {
-                val aiText = firebaseAiTranslator.translate(
-                    text = trimmed,
-                    sourceLanguage = sourceLanguage,
-                    useTaiwanTerms = useTaiwanTerms,
-                    dialect = vietnameseDialect,
-                )
-                _lastAiStatus.value = "AI 翻譯運作正常"
-                return Result.success(TranslationResult(aiText, TranslationSource.AI))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                val msg = e.message.orEmpty()
-                _lastAiStatus.value = when {
-                    msg.contains("403") || msg.contains("app check", ignoreCase = true) ->
-                        "AI 改走離線：App Check 驗證未通過 (403)"
-                    msg.contains("429") || msg.contains("quota", ignoreCase = true) ->
-                        "AI 改走離線：額度暫時已滿 (429)"
-                    msg.contains("400") || msg.contains("404") ->
-                        "AI 改走離線：模型或請求設定錯誤 (${msg.take(60)})"
-                    msg.contains("timeout", ignoreCase = true) ->
-                        "AI 改走離線：連線逾時"
-                    else ->
-                        "AI 改走離線：${msg.take(80).ifBlank { e.javaClass.simpleName }}"
+            val initIssue = com.example.data.ai.firebaseInitDiagnostic
+            if (initIssue != null) {
+                _lastAiStatus.value = "AI 改走離線：$initIssue"
+            } else {
+                try {
+                    val aiText = firebaseAiTranslator.translate(
+                        text = trimmed,
+                        sourceLanguage = sourceLanguage,
+                        useTaiwanTerms = useTaiwanTerms,
+                        dialect = vietnameseDialect,
+                    )
+                    _lastAiStatus.value = "AI 翻譯運作正常"
+                    return Result.success(TranslationResult(aiText, TranslationSource.AI))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val msg = e.message.orEmpty()
+                    _lastAiStatus.value = when {
+                        msg.contains("Default FirebaseApp is not initialized", ignoreCase = true) ->
+                            "AI 改走離線：APK 未打包 google-services.json（請確認已同步至 GitHub）"
+                        msg.contains("403") ||
+                            msg.contains("app check", ignoreCase = true) ||
+                            msg.contains("appcheck", ignoreCase = true) ||
+                            msg.contains("permission_denied", ignoreCase = true) ||
+                            msg.contains("forbidden", ignoreCase = true) ||
+                            msg.contains("unauthenticated", ignoreCase = true) ->
+                            if (com.example.BuildConfig.DEBUG) {
+                                "AI 改走離線：App Check 開發驗證未登記 (403)（正式版會自動驗證）"
+                            } else {
+                                "AI 改走離線：App Check 驗證未通過 (403)"
+                            }
+                        msg.contains("429") || msg.contains("quota", ignoreCase = true) ->
+                            "AI 改走離線：額度暫時已滿 (429)"
+                        msg.contains("400") || msg.contains("404") ->
+                            "AI 改走離線：模型或請求設定錯誤 (${msg.take(120)})"
+                        msg.contains("timeout", ignoreCase = true) ->
+                            "AI 改走離線：連線逾時"
+                        else ->
+                            "AI 改走離線：${msg.take(180).ifBlank { e.javaClass.simpleName }}"
+                    }
+                    Log.w(TAG, "Firebase AI translation failed; silently falling back to offline: ${_lastAiStatus.value}", e)
                 }
-                Log.w(TAG, "Firebase AI translation failed; silently falling back to offline: ${_lastAiStatus.value}", e)
             }
         } else {
             _lastAiStatus.value = "目前離線，自動使用離線翻譯"

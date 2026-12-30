@@ -399,6 +399,7 @@ private fun AppNavHost(
                 onSetVietnameseDialect = { viewModel.setVietnameseDialect(it) },
                 onSetPreferredViVoice = { viewModel.setPreferredViVoiceName(it) },
                 onClearHistory = { viewModel.clearHistory() },
+                onNotify = { viewModel.notifyMessage(it) },
             )
         }
     }
