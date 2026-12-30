@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Release APK
 
 on:
   push:
@@ -11,106 +11,6 @@ permissions:
   contents: read
 
 jobs:
-  build-debug-apk:
-    name: Build Debug APK
-    runs-on: ubuntu-24.04
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "21"
-
-      - name: Configure Android SDK and accept licenses
-        run: |
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
-          echo "Using Android SDK at: $SDK_DIR"
-
-          SDKMANAGER=""
-          for candidate in \
-            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" \
-            "$SDK_DIR/cmdline-tools/bin/sdkmanager" \
-            "$(command -v sdkmanager || true)"; do
-            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
-              SDKMANAGER="$candidate"
-              break
-            fi
-          done
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::warning::sdkmanager not found, downloading command-line tools..."
-            mkdir -p "$SDK_DIR/cmdline-tools"
-            curl -fsSL -o /tmp/cmdline-tools.zip \
-              "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-            unzip -q /tmp/cmdline-tools.zip -d /tmp/cmdline-tools-unzip
-            mv /tmp/cmdline-tools-unzip/cmdline-tools "$SDK_DIR/cmdline-tools/latest"
-            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
-          fi
-
-          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
-          "$SDKMANAGER" --install "platform-tools" || true
-          "$SDKMANAGER" --install "platforms;android-37.0" || "$SDKMANAGER" --install "platforms;android-37" || true
-
-      - name: Restore debug keystore
-        run: |
-          if [ -f debug.keystore.base64 ]; then
-            tr -d '\r\n ' < debug.keystore.base64 | base64 -d > debug.keystore
-            echo "Restored debug.keystore from debug.keystore.base64"
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v \
-              -keystore debug.keystore \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-      - name: Verify Firebase config (app/google-services.json)
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            echo "Restored app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
-          fi
-          if [ ! -f app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json! Firebase AI (Gemini) will NOT work without it. Commit/sync app/google-services.json or add it as a GitHub Secret named GOOGLE_SERVICES_JSON."
-            exit 1
-          fi
-          if ! grep -q "com.aistudio.taivietinterpret.xqvkpz" app/google-services.json; then
-            echo "::error::app/google-services.json does not contain package_name com.aistudio.taivietinterpret.xqvkpz"
-            exit 1
-          fi
-          echo "Verified app/google-services.json contains com.aistudio.taivietinterpret.xqvkpz"
-
-      - name: Ensure gradlew is executable
-        run: chmod +x gradlew
-
-      - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
-
-      - name: Verify APK output
-        run: |
-          ls -lh app/build/outputs/apk/debug/
-          test -f app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload Debug APK artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: taiviet-interpreter-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
   build-release-apk:
     name: Build Release APK (reCAPTCHA Enterprise)
     runs-on: ubuntu-24.04
@@ -119,36 +19,41 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Check release signing secrets
-        id: check_secrets
+      - name: Check required GitHub Secrets
         env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          if [ -z "$RELEASE_KEYSTORE_BASE64" ] || [ -z "$RELEASE_STORE_PASSWORD" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Skipping Release APK build: add GitHub Secrets RELEASE_KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, and RELEASE_KEY_PASSWORD (key alias: upload) to enable signed Release APK builds."
-            {
-              echo "### Release APK skipped"
-              echo "Add these repository secrets to build a signed Release APK (with automatic reCAPTCHA Enterprise App Check):"
-              echo "- \`RELEASE_KEYSTORE_BASE64\` (base64 of your JKS keystore with key alias \`upload\`)"
-              echo "- \`RELEASE_STORE_PASSWORD\`"
-              echo "- \`RELEASE_KEY_PASSWORD\`"
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+          MISSING=()
+          if [ ! -f app/google-services.json ] && [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            MISSING+=("GOOGLE_SERVICES_JSON")
           fi
+          [ -z "$RELEASE_KEYSTORE_BASE64" ] && MISSING+=("RELEASE_KEYSTORE_BASE64")
+          [ -z "$RELEASE_STORE_PASSWORD" ] && MISSING+=("RELEASE_STORE_PASSWORD")
+          [ -z "$RELEASE_KEY_PASSWORD" ] && MISSING+=("RELEASE_KEY_PASSWORD")
+
+          if [ ${#MISSING[@]} -gt 0 ]; then
+            echo "::error::Missing required GitHub Secrets: ${MISSING[*]}"
+            {
+              echo "### Missing GitHub Secrets"
+              echo "Add these under **Settings → Secrets and variables → Actions** and re-run:"
+              for key in "${MISSING[@]}"; do
+                echo "- \`$key\`"
+              done
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "All required secrets are configured."
 
       - name: Set up JDK 21
-        if: steps.check_secrets.outputs.configured == 'true'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Configure Android SDK and accept licenses
-        if: steps.check_secrets.outputs.configured == 'true'
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
@@ -181,7 +86,6 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.0" || "$SDKMANAGER" --install "platforms;android-37" || true
 
       - name: Decode release keystore and verify alias
-        if: steps.check_secrets.outputs.configured == 'true'
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -190,7 +94,6 @@ jobs:
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$KEYSTORE_FILE"
           echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
 
-          # Print public certificate fingerprint only (never passwords) for Firebase / reCAPTCHA checks.
           CERT_INFO="$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias upload -storepass:env RELEASE_STORE_PASSWORD)"
           SHA1="$(printf '%s\n' "$CERT_INFO" | awk -F'SHA1: ' '/SHA1:/ {print $2; exit}' | tr -d '[:space:]')"
           SHA256="$(printf '%s\n' "$CERT_INFO" | awk -F'SHA256: ' '/SHA256:/ {print $2; exit}' | tr -d '[:space:]')"
@@ -205,7 +108,6 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify Firebase & reCAPTCHA Enterprise configs
-        if: steps.check_secrets.outputs.configured == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -214,7 +116,7 @@ jobs:
             echo "Restored app/google-services.json from GitHub Secret GOOGLE_SERVICES_JSON"
           fi
           if [ ! -f app/google-services.json ]; then
-            echo "::error::Missing app/google-services.json! Commit/sync it or set GitHub Secret GOOGLE_SERVICES_JSON."
+            echo "::error::Missing app/google-services.json!"
             exit 1
           fi
           if ! grep -q "com.aistudio.taivietinterpret.xqvkpz" app/google-services.json; then
@@ -232,24 +134,20 @@ jobs:
           echo "Verified Firebase config and reCAPTCHA Enterprise site key."
 
       - name: Ensure gradlew is executable
-        if: steps.check_secrets.outputs.configured == 'true'
         run: chmod +x gradlew
 
       - name: Build Release APK
-        if: steps.check_secrets.outputs.configured == 'true'
         env:
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Verify Release APK output
-        if: steps.check_secrets.outputs.configured == 'true'
         run: |
           ls -lh app/build/outputs/apk/release/
           test -f app/build/outputs/apk/release/app-release.apk
 
       - name: Upload Release APK artifact
-        if: steps.check_secrets.outputs.configured == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: taiviet-interpreter-release-apk
@@ -258,5 +156,5 @@ jobs:
           retention-days: 30
 
       - name: Clean up temporary release keystore
-        if: always() && steps.check_secrets.outputs.configured == 'true'
+        if: always()
         run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks"
