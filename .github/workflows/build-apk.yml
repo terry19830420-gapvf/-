@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-release-apk:
@@ -155,6 +155,42 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Publish Release APK to GitHub Releases
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest"
+          RELEASE_APK="TaiViet-Interpreter-latest.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RELEASE_APK"
+
+          TITLE="台越口譯 最新正式版 (Build #${GITHUB_RUN_NUMBER})"
+          NOTES="$(printf '正式版 Release APK（含 reCAPTCHA Enterprise App Check）。\n\n- Commit: `%s`\n- Build: #%s\n\n安裝提醒：若手機顯示安全性警告，請允許「安裝不明應用程式」。' "${GITHUB_SHA::7}" "${GITHUB_RUN_NUMBER}")"
+
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            git tag -f "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG" --force || echo "::warning::Could not move tag '$TAG'; updating release assets anyway."
+            gh release upload "$TAG" "$RELEASE_APK" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES" --latest
+          else
+            gh release create "$TAG" "$RELEASE_APK" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --latest
+          fi
+
+          DIRECT_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${RELEASE_APK}"
+          PAGE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest"
+          {
+            echo "### GitHub Releases 下載連結"
+            echo "- **直接下載 APK（固定網址）**: ${DIRECT_URL}"
+            echo "- **Release 頁面**: ${PAGE_URL}"
+            echo ""
+            echo "（若 Repo 為 Public，別人不需登入 GitHub 就能直接點擊下載；若為 Private，則仍需登入才能存取。）"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Clean up temporary release keystore
         if: always()
-        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks"
+        run: rm -f "${GITHUB_WORKSPACE}/my-upload-key.jks" TaiViet-Interpreter-latest.apk
